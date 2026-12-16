@@ -18,9 +18,9 @@
 namespace {
 
 #ifdef BETTBOX_DEV
-constexpr const wchar_t kAppUserModelId[] = L"Appshub.Bettbox.Dev";
+constexpr const wchar_t kAppUserModelId[] = L"Zaneon.App.Dev";
 #else
-constexpr const wchar_t kAppUserModelId[] = L"Appshub.Bettbox";
+constexpr const wchar_t kAppUserModelId[] = L"Zaneon.App";
 #endif
 
 static std::wstring GetPortableDirectory() {

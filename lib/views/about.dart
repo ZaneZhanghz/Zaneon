@@ -43,7 +43,7 @@ class AboutView extends StatelessWidget {
         title: 'Github Releases',
         icon: Icons.star,
         onTap: () =>
-            globalState.openUrl('https://github.com/appshubcc/Bettbox'),
+            globalState.openUrl('https://github.com/ZaneZhanghz/Zaneon'),
       ),
       _LinkTile(
         title: appLocalizations.checkUpdate,

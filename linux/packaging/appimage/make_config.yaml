@@ -1,4 +1,4 @@
-display_name: Bettbox
+display_name: Zaneon
 
 icon: ./assets/images/icon.png
 
@@ -8,7 +8,7 @@ keywords:
   - ClashMeta
   - Proxy
 
-generic_name: Bettbox
+generic_name: Zaneon
 
 categories:
   - Network

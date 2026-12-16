@@ -1,4 +1,4 @@
-display_name: Bettbox
+display_name: Zaneon
 package_name: Bettbox
 maintainer:
   name: appshub
@@ -22,7 +22,7 @@ keywords:
   - Mihomo
   - Proxy
 
-generic_name: Bettbox
+generic_name: Zaneon
 
 categories:
   - Network

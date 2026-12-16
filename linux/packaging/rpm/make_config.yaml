@@ -1,4 +1,4 @@
-display_name: Bettbox
+display_name: Zaneon
 
 packager: appshub
 packagerEmail: appshubcc@gmail.com
@@ -19,7 +19,7 @@ keywords:
   - ClashMeta
   - Proxy
 
-generic_name: Bettbox
+generic_name: Zaneon
 
 group: Applications/Internet
 

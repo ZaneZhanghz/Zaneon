@@ -538,28 +538,16 @@ extension ColorSchemesExt on ColorSchemes {
     Brightness brightness,
     DynamicSchemeVariant schemeVariant,
   ) {
-    if (brightness == Brightness.dark) {
-      return darkColorScheme != null
-          ? ColorScheme.fromSeed(
-              seedColor: darkColorScheme!.primary,
-              brightness: Brightness.dark,
-              dynamicSchemeVariant: schemeVariant,
-            )
-          : ColorScheme.fromSeed(
-              seedColor: Color(defaultPrimaryColor),
-              brightness: Brightness.dark,
-              dynamicSchemeVariant: schemeVariant,
-            );
-    }
-    return lightColorScheme != null
-        ? ColorScheme.fromSeed(
-            seedColor: lightColorScheme!.primary,
-            dynamicSchemeVariant: schemeVariant,
-          )
-        : ColorScheme.fromSeed(
-            seedColor: Color(defaultPrimaryColor),
-            dynamicSchemeVariant: schemeVariant,
-          );
+    final seedColor = brightness == Brightness.dark
+        ? darkColorScheme?.primary
+        : lightColorScheme?.primary;
+    // Same neutral-surface pass as genColorScheme, so this path cannot
+    // reintroduce the gold-tinted greys fromSeed derives from the seed.
+    return ColorScheme.fromSeed(
+      seedColor: seedColor ?? Color(defaultPrimaryColor),
+      brightness: brightness,
+      dynamicSchemeVariant: schemeVariant,
+    ).toNeutralSurfaces();
   }
 }
 

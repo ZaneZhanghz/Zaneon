@@ -41,6 +41,7 @@ Future<void> _pumpBar(
   WidgetTester tester, {
   required int selectedIndex,
   required ValueChanged<int> onTabChange,
+  Widget? centerAction,
 }) async {
   tester.view.physicalSize = const Size(400, 800);
   tester.view.devicePixelRatio = 1.0;
@@ -60,6 +61,7 @@ Future<void> _pumpBar(
                 right: 0,
                 bottom: 0,
                 child: GoogleBottomNavBar(
+                  centerAction: centerAction,
                   navigationItems: _items(),
                   selectedIndex: selectedIndex,
                   onTabChange: onTabChange,
@@ -232,5 +234,48 @@ void main() {
     }
 
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('中央启动键凸出 dock 上沿且凸出部分可点，头顶留白不误触 tab', (tester) async {
+    final changes = <int>[];
+    var centerTaps = 0;
+    await _pumpBar(
+      tester,
+      selectedIndex: 3,
+      onTabChange: changes.add,
+      centerAction: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => centerTaps++,
+        child: const SizedBox(
+          key: Key('center-action'),
+          width: 60,
+          height: 76,
+        ),
+      ),
+    );
+
+    // Dock body: 68 tall, bottom-anchored 12 above the screen bottom, so
+    // its top edge is at y=720 regardless of the reserved headroom. The
+    // 60-wide key is centered on screen and raised by the protrusion.
+    final centerRect = tester.getRect(find.byKey(const Key('center-action')));
+    expect(centerRect.center.dx, closeTo(200, 0.5));
+    expect(centerRect.top, closeTo(720 - navBarCenterProtrusion, 0.5));
+    expect(centerRect.width, 60);
+
+    // Tap on the raised part of the key (above the dock's top edge).
+    await tester.tapAt(Offset(200, 720 - navBarCenterProtrusion / 2));
+    await tester.pumpAndSettle();
+    expect(centerTaps, 1);
+    expect(changes, isEmpty);
+
+    // The reserved headroom above the dock is not a tab target...
+    await tester.tapAt(const Offset(60, 705));
+    await tester.pumpAndSettle();
+    expect(changes, isEmpty);
+
+    // ...but the original 8dp strip just above the dock still is.
+    await tester.tapAt(const Offset(60, 716));
+    await tester.pumpAndSettle();
+    expect(changes, [0]);
   });
 }

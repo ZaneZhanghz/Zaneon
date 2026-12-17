@@ -135,18 +135,91 @@ extension ColorSchemeExtension on ColorScheme {
       ? surfaceContainerHigh
       : Color.lerp(surface, surfaceContainerLowest, 0.5) ?? surface;
 
+  /// Zaneon neutral-surface pass.
+  ///
+  /// A gold seed makes [ColorScheme.fromSeed] tint every grey warm, so the
+  /// whole UI reads yellow-brown. This replaces all surface / container /
+  /// outline / on-surface roles with a fixed neutral black-grey ramp (dark:
+  /// near-black page, #151518-class cards; light: neutral grey-white) and
+  /// keeps the seed color only where it belongs: [primary] itself, a light
+  /// wash of it in [primaryContainer] for selection, and the tertiary
+  /// accent used by charts/info. Secondary roles go neutral grey, and the
+  /// error family is left untouched so semantic red (and the hardcoded
+  /// success green elsewhere) keep their meaning. Applies equally when the
+  /// user picks a custom seed color: surfaces stay neutral, only the
+  /// primary wash follows their color.
   ColorScheme toNeutralSurfaces() {
-    final paper = brightness == Brightness.light ? 1.5 : 3.0;
+    final dark = brightness == Brightness.dark;
+    final surface = dark ? const Color(0xFF0B0B0D) : const Color(0xFFF7F7F8);
+    final surfaceContainer = dark
+        ? const Color(0xFF151518)
+        : const Color(0xFFEBEBEE);
+    final surfaceContainerHigh = dark
+        ? const Color(0xFF1D1D21)
+        : const Color(0xFFE3E3E7);
+    final onSurface = dark
+        ? const Color(0xFFE9E9EC)
+        : const Color(0xFF1B1B1F);
+    final onSurfaceVariant = dark
+        ? const Color(0xFFACACB3)
+        : const Color(0xFF5C5C63);
+    final tertiaryAccent = _capChroma(tertiary, 40);
     return copyWith(
-      surface: _capChroma(surface, paper),
-      surfaceBright: _capChroma(surfaceBright, paper),
-      surfaceDim: _capChroma(surfaceDim, 3),
-      surfaceContainerLowest: _capChroma(surfaceContainerLowest, 3),
-      surfaceContainerLow: _capChroma(surfaceContainerLow, 3),
-      surfaceContainer: _capChroma(surfaceContainer, 3),
-      surfaceContainerHigh: _capChroma(surfaceContainerHigh, 3),
-      surfaceContainerHighest: _capChroma(surfaceContainerHighest, 3),
-      outlineVariant: _capChroma(outlineVariant, 4),
+      surface: surface,
+      surfaceDim: dark ? const Color(0xFF08080A) : const Color(0xFFE3E3E7),
+      surfaceBright: dark
+          ? const Color(0xFF2E2E34)
+          : const Color(0xFFFFFFFF),
+      surfaceContainerLowest: dark
+          ? const Color(0xFF060607)
+          : const Color(0xFFFFFFFF),
+      surfaceContainerLow: dark
+          ? const Color(0xFF101013)
+          : const Color(0xFFF1F1F3),
+      surfaceContainer: surfaceContainer,
+      surfaceContainerHigh: surfaceContainerHigh,
+      surfaceContainerHighest: dark
+          ? const Color(0xFF28282E)
+          : const Color(0xFFDBDBE0),
+      onSurface: onSurface,
+      onSurfaceVariant: onSurfaceVariant,
+      outline: dark ? const Color(0xFF707078) : const Color(0xFF8B8B93),
+      outlineVariant: dark
+          ? const Color(0xFF303036)
+          : const Color(0xFFD7D7DC),
+      inverseSurface: dark
+          ? const Color(0xFFE9E9EC)
+          : const Color(0xFF2B2B30),
+      onInverseSurface: dark
+          ? const Color(0xFF1B1B1F)
+          : const Color(0xFFF1F1F3),
+      inversePrimary: _capChroma(inversePrimary, 48),
+      shadow: Colors.black,
+      scrim: Colors.black,
+      // No elevation tint: raised surfaces stay neutral instead of picking
+      // up a gold wash from the seed.
+      surfaceTint: Colors.transparent,
+      // Selection wash: neutral card grey with a light tint of the primary,
+      // not the saturated warm container fromSeed derives from gold.
+      primaryContainer: Color.lerp(
+        dark ? surfaceContainerHigh : surfaceContainer,
+        primary,
+        dark ? 0.24 : 0.16,
+      )!,
+      onPrimaryContainer: primary,
+      secondary: onSurfaceVariant,
+      onSecondary: dark ? const Color(0xFF1B1B1F) : Colors.white,
+      secondaryContainer: dark
+          ? const Color(0xFF26262C)
+          : const Color(0xFFE3E3E7),
+      onSecondaryContainer: onSurface,
+      tertiary: tertiaryAccent,
+      tertiaryContainer: Color.lerp(
+        surfaceContainer,
+        tertiaryAccent,
+        dark ? 0.20 : 0.16,
+      )!,
+      onTertiaryContainer: tertiaryAccent,
     );
   }
 }

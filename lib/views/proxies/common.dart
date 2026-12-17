@@ -10,9 +10,15 @@ import 'package:flutter/foundation.dart';
 
 class DelayTestCoordinator extends ChangeNotifier {
   String? _testingGroupName;
+  String? _testingScope;
   int _epoch = 0;
+  Completer<void>? _cancelSignal;
 
   String? get testingGroupName => _testingGroupName;
+
+  /// Sub-scope within the group (e.g. one source section), null when the
+  /// whole group is being tested.
+  String? get testingScope => _testingScope;
 
   int get epoch => _epoch;
 
@@ -20,20 +26,48 @@ class DelayTestCoordinator extends ChangeNotifier {
 
   bool isTestingGroup(String groupName) => _testingGroupName == groupName;
 
-  Future<bool> run(String groupName, Future<void> Function() action) async {
+  bool isTestingScope(String groupName, String? scope) =>
+      _testingGroupName == groupName && _testingScope == scope;
+
+  Future<bool> run(
+    String groupName,
+    Future<void> Function() action, {
+    String? scope,
+  }) async {
     if (isTesting) {
       return false;
     }
 
     final epoch = _epoch;
     _testingGroupName = groupName;
+    _testingScope = scope;
+    final signal = Completer<void>();
+    _cancelSignal = signal;
     notifyListeners();
+    Object? error;
+    StackTrace? stackTrace;
+    final done = Future<void>.sync(action).then(
+      (_) {},
+      onError: (Object e, StackTrace st) {
+        error = e;
+        stackTrace = st;
+      },
+    );
     try {
-      await action();
+      // Racing the cancel signal unlocks the UI immediately; the batch
+      // itself may still finish in the core, but its results are dropped
+      // by the epoch checks before they reach the delay cache.
+      await Future.any([done, signal.future]);
+      if (epoch != _epoch) return false;
+      if (error != null) {
+        Error.throwWithStackTrace(error!, stackTrace!);
+      }
       return true;
     } finally {
       if (epoch == _epoch) {
         _testingGroupName = null;
+        _testingScope = null;
+        _cancelSignal = null;
         notifyListeners();
       }
     }
@@ -41,8 +75,14 @@ class DelayTestCoordinator extends ChangeNotifier {
 
   void cancel() {
     _epoch++;
+    final signal = _cancelSignal;
+    _cancelSignal = null;
+    if (signal != null && !signal.isCompleted) {
+      signal.complete();
+    }
     if (_testingGroupName == null) return;
     _testingGroupName = null;
+    _testingScope = null;
     notifyListeners();
   }
 }
@@ -93,9 +133,29 @@ class DelayTestRequestPool {
 
 final _delayTestRequestPool = DelayTestRequestPool();
 
+/// Delay cached before an in-flight test overwrote it with the testing
+/// marker (0), so cancelling restores the previous result instead of
+/// dropping it.
+final _preTestDelays = <DelayTestTarget, int?>{};
+
+void _rememberDelay(DelayTestTarget target) {
+  _preTestDelays.putIfAbsent(
+    target,
+    () => globalState.appState.delayMap[target.url]?[target.name],
+  );
+}
+
 void cancelDelayTests() {
   delayTestCoordinator.cancel();
   _delayTestRequestPool.clear();
+  if (_preTestDelays.isEmpty) return;
+  final appController = globalState.appController;
+  for (final entry in _preTestDelays.entries) {
+    appController.setDelay(
+      Delay(url: entry.key.url, name: entry.key.name, value: entry.value),
+    );
+  }
+  _preTestDelays.clear();
 }
 
 double get listHeaderHeight {
@@ -133,10 +193,12 @@ Future<Delay> _testProxyDelay(DelayTestTarget target) {
   final epoch = delayTestCoordinator.epoch;
   return _delayTestRequestPool.run(target, () async {
     final appController = globalState.appController;
+    _rememberDelay(target);
     appController.setDelay(Delay(url: target.url, name: target.name, value: 0));
     final delay = await clashCore.getDelay(target.url, target.name);
     if (epoch == delayTestCoordinator.epoch) {
       appController.setDelay(delay);
+      _preTestDelays.remove(target);
     }
     return delay;
   });
@@ -176,14 +238,22 @@ Future<void> _testProxyDelays(
   try {
     if (batch.isNotEmpty) {
       for (final target in batch) {
+        _rememberDelay(target);
         appController.setDelay(
           Delay(url: target.url, name: target.name, value: 0),
         );
       }
       final results = clashCore
-          .getDelays([
-            for (final target in batch) (name: target.name, url: target.url),
-          ], concurrency: globalState.config.proxiesStyle.concurrencyLimit)
+          .getDelays(
+            [
+              for (final target in batch) (name: target.name, url: target.url),
+            ],
+            // Batch tests stay gentle on the core and the nodes: the
+            // configured limit is honoured only inside 4-6.
+            concurrency: globalState.config.proxiesStyle.concurrencyLimit
+                .clamp(4, 6)
+                .toInt(),
+          )
           .then(
             (delays) => {
               for (final delay in delays)
@@ -209,6 +279,11 @@ Future<void> _testProxyDelays(
       }
     }
     await Future.wait(pending);
+    if (epoch == delayTestCoordinator.epoch) {
+      for (final target in batch) {
+        _preTestDelays.remove(target);
+      }
+    }
   } finally {
     if (listener != null) clashMessage.removeListener(listener);
   }
@@ -229,16 +304,26 @@ bool _isNonTestableProxy(Proxy proxy) {
       _isNonTestableProxyType(proxy.type);
 }
 
+/// Tests delays only; it never touches the current selection (including
+/// a fixed/locked pick on computed groups such as url-test). Results land
+/// in the shared delay cache keyed by (test URL, resolved proxy name).
+///
+/// With [scope] set, exactly [proxies] are tested (one source section);
+/// without it, a named group is re-read whole so stale lists still test
+/// the full group.
 Future<void> delayTest(
   List<Proxy> proxies, {
   String? testUrl,
   String? groupName,
+  String? scope,
   Future<void> Function()? onDelayUpdated,
 }) async {
   Future<void> runTest() async {
+    final epoch = delayTestCoordinator.epoch;
     final appController = globalState.appController;
     final currentGroups = appController.getCurrentGroups();
-    final testProxies = (groupName != null && groupName.isNotEmpty)
+    final testProxies =
+        (scope == null && groupName != null && groupName.isNotEmpty)
         ? currentGroups.getGroup(groupName)?.all ?? proxies
         : proxies;
     final targets = <DelayTestTarget>{};
@@ -260,28 +345,14 @@ Future<void> delayTest(
       targets.add(DelayTestTarget(name: name, url: url));
     }
     await _testProxyDelays(targets, onDelayUpdated: onDelayUpdated);
-    appController.addSortNum();
+    if (epoch == delayTestCoordinator.epoch) {
+      appController.addSortNum();
+    }
   }
 
   if (groupName == null || groupName.isEmpty) {
     await runTest();
     return;
   }
-  await delayTestCoordinator.run(groupName, runTest);
-}
-
-double getScrollToSelectedOffset({
-  required String groupName,
-  required List<Proxy> proxies,
-}) {
-  final appController = globalState.appController;
-  final columns = appController.getProxiesColumns();
-  final proxyCardType = globalState.config.proxiesStyle.cardType;
-  final selectedProxyName = appController.getSelectedProxyName(groupName);
-  final findSelectedIndex = proxies.indexWhere(
-    (proxy) => proxy.name == selectedProxyName,
-  );
-  final selectedIndex = findSelectedIndex != -1 ? findSelectedIndex : 0;
-  final rows = (selectedIndex / columns).floor();
-  return rows * getItemHeight(proxyCardType) + (rows - 1) * 8;
+  await delayTestCoordinator.run(groupName, runTest, scope: scope);
 }

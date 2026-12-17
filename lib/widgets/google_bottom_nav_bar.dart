@@ -12,6 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'wallpaper.dart';
 
+/// How far the center start key rises above the dock's top edge. The bar
+/// reserves this much extra space above itself (on top of the usual 8dp
+/// gap) so the protruding key stays inside the widget's bounds: visible,
+/// unclipped, and hit-testable over its full circle.
+const double navBarCenterProtrusion = 14.0;
+
 Color navBarBodyColor(ColorScheme colorScheme) {
   // FlClash-style floating dock: body sits one step deeper than the page
   // surface so the bar reads as a raised capsule over the content.
@@ -267,13 +273,25 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
       right: false,
       minimum: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.only(top: 8),
+        // With a center key, reserve the protrusion above the dock inside
+        // this widget's bounds so the key is neither clipped nor dead to
+        // touches on its raised part. The dock itself stays bottom-anchored
+        // in the same place; only the invisible headroom grows.
+        padding: EdgeInsets.only(
+          top: _hasCenter ? 8 + navBarCenterProtrusion : 8,
+        ),
         child: Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: (event) {
             if (_activePointerId != null) return;
             if (_isCenterDx(event.localPosition.dx - _horizontalInset)) {
               _centerTouch = true;
+              return;
+            }
+            // The reserved headroom above the dock (minus the original 8dp
+            // fat-finger strip) is not a tab target: only the center key
+            // lives up there.
+            if (_hasCenter && event.localPosition.dy < navBarCenterProtrusion) {
               return;
             }
             _activePointerId = event.pointer;
@@ -459,6 +477,11 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                         ),
                         child: Stack(
                           alignment: Alignment.centerLeft,
+                          // The center key protrudes above the dock; the
+                          // headroom reserved by the outer padding keeps it
+                          // inside the bar widget's bounds, and Clip.none
+                          // keeps this stack from shearing it off.
+                          clipBehavior: Clip.none,
                           children: [
                             if (count > 0)
                               Positioned.fill(
@@ -633,12 +656,10 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                     children: [
                                       navChildren[0],
                                       navChildren[1],
-                                      SizedBox(
-                                        width: _centerWidth,
-                                        child: Center(
-                                          child: widget.centerAction,
-                                        ),
-                                      ),
+                                      // Spacer only: the key itself is the
+                                      // protruding overlay below, so the row
+                                      // (and pill track) geometry is unchanged.
+                                      const SizedBox(width: _centerWidth),
                                       navChildren[2],
                                       navChildren[3],
                                     ],
@@ -646,6 +667,17 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                 },
                               ),
                             ),
+                            if (_hasCenter)
+                              Positioned(
+                                left: _itemWidth(constraints.maxWidth) * 2,
+                                top: -navBarCenterProtrusion,
+                                width: _centerWidth,
+                                height: barHeight + navBarCenterProtrusion,
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: widget.centerAction,
+                                ),
+                              ),
                           ],
                         ),
                       ),

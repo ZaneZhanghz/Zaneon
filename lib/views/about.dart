@@ -112,6 +112,15 @@ class AboutView extends StatelessWidget {
                                 const _BuildTagsHint(),
                             ],
                           ),
+                          Text(
+                            'Mihomo $coreVersion',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
                         ],
                       ),
                     ],

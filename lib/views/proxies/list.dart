@@ -10,8 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'card.dart';
+import 'card.dart' show proxyIconProvider;
 import 'common.dart';
+import 'source_groups.dart';
 
 class ProxiesListView extends StatefulWidget {
   const ProxiesListView({super.key});
@@ -87,6 +88,7 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
   }, growable: false);
 
   final ScrollController _scrollController = ScrollController();
+  final ProxySourceExpansion _sourceExpansion = ProxySourceExpansion();
   final _sliverCache = <String, (Group, Object, Widget)>{};
   late final AnimationController _expandController;
   String? _expandingGroup;
@@ -138,14 +140,83 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
     _expandController.forward(from: 0);
   }
 
+  List<ProxySourceSection> _sectionsOf(Group group) {
+    return buildProxySourceSections(
+      proxies: group.all,
+      currentProfile: ref.read(currentProfileProvider),
+      profiles: ref.read(profilesProvider),
+      groupNames: {for (final item in widget.groups) item.name},
+    );
+  }
+
+  List<ProxySourceRow> _rowsOf(Group group, double itemHeight) {
+    final sections = _sectionsOf(group);
+    final selectedName = ref
+        .read(getSelectedProxyNameProvider(group.name))
+        .getSafeValue('');
+    final searching = ref.read(queryProvider).isNotEmpty;
+    return buildProxySourceRows(
+      sections: sections,
+      columns: widget.columns,
+      nodeRowExtent: itemHeight + 8,
+      headerExtent: proxySourceHeaderHeight + 8,
+      isExpandedOf: (section) => _sourceExpansion.isExpanded(
+        groupName: group.name,
+        section: section,
+        sections: sections,
+        selectedName: selectedName,
+        searching: searching,
+      ),
+    );
+  }
+
+  double _groupContentHeight(Group group, double itemHeight) {
+    if (!widget.currentUnfoldSet.contains(group.name)) return 0;
+    return proxySourceRowsHeight(_rowsOf(group, itemHeight));
+  }
+
+  void _expandSelectedSection(String groupName) {
+    Group? group;
+    for (final item in widget.groups) {
+      if (item.name == groupName) {
+        group = item;
+        break;
+      }
+    }
+    if (group == null) return;
+    final selectedName = ref
+        .read(getSelectedProxyNameProvider(groupName))
+        .getSafeValue('');
+    final sections = _sectionsOf(group);
+    if (sections.length <= 1) return;
+    for (final section in sections) {
+      if (section.contains(selectedName)) {
+        _sourceExpansion.expand(groupName, section.key);
+      }
+    }
+  }
+
+  void _toggleSection(Group group, ProxySourceRow row) {
+    _sourceExpansion.toggle(group.name, row.section.key, row.expanded);
+    setState(() {});
+  }
+
   void _handleToggle(String groupName) {
     final tempUnfoldSet = Set<String>.from(widget.currentUnfoldSet);
-    if (tempUnfoldSet.contains(groupName)) {
-      tempUnfoldSet.remove(groupName);
-    } else {
+    final expanding = !tempUnfoldSet.contains(groupName);
+    if (expanding) {
       tempUnfoldSet.add(groupName);
+    } else {
+      tempUnfoldSet.remove(groupName);
     }
     globalState.appController.updateCurrentUnfoldSet(tempUnfoldSet);
+    if (expanding) {
+      // Opening a group locates the current selection:
+      // group -> source section (auto-expanded) -> node.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToSelected(groupName);
+      });
+    }
   }
 
   void collapseAll() {
@@ -183,16 +254,13 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
     final offset = position.pixels;
     final top = 16.0 + _rise;
     final headerExtent = _getHeaderHeight() + 8.0;
-    final rowExtent = getItemHeight(widget.cardType) + 8.0;
+    final itemHeight = getItemHeight(widget.cardType);
     final groups = widget.groups;
     var anchor = offset;
     var start = top;
     for (var i = 0; i < groups.length; i++) {
       final group = groups[i];
-      final rowCount = widget.currentUnfoldSet.contains(group.name)
-          ? (group.all.length / widget.columns).ceil()
-          : 0;
-      final extent = headerExtent + rowCount * rowExtent;
+      final extent = headerExtent + _groupContentHeight(group, itemHeight);
       if (offset < start + extent) {
         final delta = offset - start;
         final collapsedStart = top + i * headerExtent;
@@ -242,88 +310,63 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
 
   void _scrollToSelected(String groupName) {
     if (!_scrollController.hasClients) return;
-    final selectedName = ref
-        .read(getSelectedProxyNameProvider(groupName))
-        .getSafeValue('');
+    // Locating always reveals the path: expand the source section that
+    // holds the selection before measuring where its row lands.
+    _expandSelectedSection(groupName);
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final selectedName = ref
+          .read(getSelectedProxyNameProvider(groupName))
+          .getSafeValue('');
+      final headerHeight = _getHeaderHeight();
+      final itemHeight = getItemHeight(widget.cardType);
+      final autoStickyHeader = ref.read(
+        proxiesStyleSettingProvider.select((s) => s.autoStickyHeader),
+      );
 
-    final headerHeight = _getHeaderHeight();
-    final itemHeight = getItemHeight(widget.cardType);
-    final autoStickyHeader = ref.read(
-      proxiesStyleSettingProvider.select((s) => s.autoStickyHeader),
-    );
-
-    var targetOffset = 16.0;
-    Group? targetGroup;
-    for (final group in widget.groups) {
-      if (group.name == groupName) {
-        targetGroup = group;
-        break;
+      var targetOffset = 16.0;
+      Group? targetGroup;
+      for (final group in widget.groups) {
+        if (group.name == groupName) {
+          targetGroup = group;
+          break;
+        }
+        targetOffset +=
+            headerHeight + 8.0 + _groupContentHeight(group, itemHeight);
       }
-      final isExpand = widget.currentUnfoldSet.contains(group.name);
-      final rowCount = isExpand
-          ? (group.all.length / widget.columns).ceil()
-          : 0;
-      targetOffset += headerHeight + 8.0 + rowCount * (itemHeight + 8.0);
-    }
-    final group = targetGroup;
-    if (group == null) return;
+      final group = targetGroup;
+      if (group == null) return;
 
-    final proxyIndex = selectedName.isEmpty
-        ? -1
-        : group.all.indexWhere((p) => p.name == selectedName);
-    if (proxyIndex >= 0) {
-      final rowIndex = proxyIndex ~/ widget.columns;
-      if (autoStickyHeader) {
-        targetOffset += rowIndex * (itemHeight + 8.0) - _pinnedInset;
-      } else {
-        targetOffset += headerHeight + 8.0 + rowIndex * (itemHeight + 8.0);
-        if (_rise > 0) targetOffset -= _edgeFadeInset;
+      final rowOffset = selectedName.isEmpty
+          ? null
+          : proxySourceRowOffsetOf(_rowsOf(group, itemHeight), selectedName);
+      if (rowOffset != null) {
+        if (autoStickyHeader) {
+          targetOffset += rowOffset - _pinnedInset;
+        } else {
+          targetOffset += headerHeight + 8.0 + rowOffset;
+          if (_rise > 0) targetOffset -= _edgeFadeInset;
+        }
       }
-    }
 
-    _scrollController.animateTo(
-      targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeIn,
-    );
+      _scrollController.animateTo(
+        targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeIn,
+      );
+    });
   }
 
-  Widget _buildRow(
-    Group group,
-    List<Proxy> sortedProxies,
-    int rowIndex,
-    double itemHeight,
-  ) {
-    final columns = widget.columns;
-    final start = rowIndex * columns;
-    final totalLength = sortedProxies.length;
-
-    final rowChildren = <Widget>[];
-    for (var i = 0; i < columns; i++) {
-      if (i > 0) {
-        rowChildren.add(const SizedBox(width: 8));
-      }
-      final proxyIndex = start + i;
-      if (proxyIndex < totalLength) {
-        final proxy = sortedProxies[proxyIndex];
-        rowChildren.add(
-          Expanded(
-            child: ProxyCard(
-              key: ValueKey('${group.name}.${proxy.name}'),
-              proxy: proxy,
-              groupName: group.name,
-              type: widget.cardType,
-              groupType: group.type,
-              testUrl: group.testUrl,
-            ),
-          ),
-        );
-      } else {
-        rowChildren.add(const Expanded(child: SizedBox()));
-      }
-    }
-
-    final rowWidget = Row(children: rowChildren);
+  Widget _buildSourceRow(Group group, ProxySourceRow row, int rowIndex) {
+    final rowWidget = ProxySourceRowView(
+      group: group,
+      row: row,
+      columns: widget.columns,
+      cardType: widget.cardType,
+      gap: 8,
+      onToggleSection: row.isHeader ? () => _toggleSection(group, row) : null,
+    );
     final Widget content = switch (group.name == _expandingGroup) {
       true => () {
         final animation = _expandController.drive(
@@ -339,11 +382,13 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
       }(),
       false => rowWidget,
     };
-
-    return Padding(
-      key: ValueKey('row_${group.name}_$rowIndex'),
-      padding: const EdgeInsets.only(bottom: 8),
-      child: SizedBox(height: itemHeight, child: content),
+    return KeyedSubtree(
+      key: ValueKey(
+        row.isHeader
+            ? 'src_${group.name}_${row.section.key}'
+            : 'row_${group.name}_${row.proxyKeys.first}',
+      ),
+      child: content,
     );
   }
 
@@ -352,14 +397,25 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
     double headerHeight,
     double itemHeight,
     bool autoStickyHeader,
+    String profileFingerprint,
+    bool searching,
   ) {
     final isExpand = widget.currentUnfoldSet.contains(group.name);
+    final selectedName = ref
+        .read(getSelectedProxyNameProvider(group.name))
+        .getSafeValue('');
     final cacheKey = (
       isExpand,
       group.name == _expandingGroup,
       headerHeight,
       itemHeight,
       autoStickyHeader,
+      _sourceExpansion.versionOf(group.name),
+      searching,
+      selectedName,
+      profileFingerprint,
+      widget.columns,
+      widget.cardType,
     );
     final cached = _sliverCache[group.name];
     if (cached != null &&
@@ -367,9 +423,10 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
         cached.$2 == cacheKey) {
       return cached.$3;
     }
-    final sortedProxies = isExpand ? group.all : const <Proxy>[];
+    final rows = isExpand
+        ? _rowsOf(group, itemHeight)
+        : const <ProxySourceRow>[];
     final isTranslucent = WallpaperScope.translucencyOf(context) != null;
-    final rowCount = (sortedProxies.length / widget.columns).ceil();
 
     final sliver = SliverPadding(
       padding: const EdgeInsets.only(left: 16, right: 16, bottom: 0),
@@ -403,12 +460,11 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
             onScrollToSelected: () => _scrollToSelected(group.name),
           ),
         ),
-        sliver: SliverFixedExtentList(
-          itemExtent: itemHeight + 8,
+        sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, rowIndex) =>
-                _buildRow(group, sortedProxies, rowIndex, itemHeight),
-            childCount: rowCount,
+                _buildSourceRow(group, rows[rowIndex], rowIndex),
+            childCount: rows.length,
             addAutomaticKeepAlives: false,
           ),
         ),
@@ -433,6 +489,21 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
     );
     final itemHeight = getItemHeight(widget.cardType);
     final headerHeight = _getHeaderHeight();
+    final searching = ref.watch(queryProvider.select((q) => q.isNotEmpty));
+    final profileFingerprint = ref.watch(
+      currentProfileProvider.select((profile) {
+        final bundle = profile?.bundle;
+        if (profile == null) return '';
+        if (bundle == null) return profile.id;
+        return '${profile.id}|${bundle.members.map((m) => '${m.id}:${m.prefix}').join(',')}';
+      }),
+    );
+    final labelsFingerprint = ref.watch(
+      profilesProvider.select(
+        (profiles) =>
+            profiles.map((profile) => '${profile.id}:${profile.label}').join('|'),
+      ),
+    );
 
     return ScrollEdgeRise(
       builder: (context, rise) {
@@ -451,6 +522,8 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
                   headerHeight,
                   itemHeight,
                   autoStickyHeader,
+                  '$profileFingerprint#$labelsFingerprint',
+                  searching,
                 ),
               SliverPadding(
                 padding: EdgeInsets.only(bottom: _bottomPadding(isMobileView)),
@@ -492,6 +565,47 @@ class _GroupHeader extends ConsumerWidget {
         .getSafeValue('');
 
     final selectedProxyIcon = ref.watch(proxyIconProvider(selectedProxyName));
+    // Path readout while collapsed: group (title) -> source -> node.
+    // Watch fingerprints only, so unfold/selection writes to the profile
+    // do not rebuild every group header.
+    ref.watch(
+      currentProfileProvider.select((profile) {
+        final bundle = profile?.bundle;
+        if (profile == null) return '';
+        if (bundle == null) return profile.id;
+        return '${profile.id}|${bundle.members.map((m) => '${m.id}:${m.prefix}').join(',')}';
+      }),
+    );
+    ref.watch(
+      profilesProvider.select(
+        (profiles) =>
+            profiles.map((profile) => '${profile.id}:${profile.label}').join('|'),
+      ),
+    );
+    final currentProfile = ref.read(currentProfileProvider);
+    final profiles = ref.read(profilesProvider);
+    final groupNamesKey = ref.watch(
+      groupsProvider.select(
+        (groups) => [for (final item in groups) item.name].join('\u0000'),
+      ),
+    );
+    final sections = buildProxySourceSections(
+      proxies: group.all,
+      currentProfile: currentProfile,
+      profiles: profiles,
+      groupNames: groupNamesKey.isEmpty
+          ? const <String>{}
+          : groupNamesKey.split('\u0000').toSet(),
+    );
+    String? sourceTitle;
+    if (sections.length > 1) {
+      for (final section in sections) {
+        if (section.contains(selectedProxyName)) {
+          sourceTitle = section.title;
+          break;
+        }
+      }
+    }
     final isSmart =
         group.type == GroupType.URLTest &&
         ref.watch(
@@ -568,6 +682,15 @@ class _GroupHeader extends ConsumerWidget {
                           ),
                           const SizedBox(width: 4),
                         ],
+                        if (sourceTitle != null)
+                          Flexible(
+                            child: EmojiText(
+                              '$sourceTitle  ›  ',
+                              style: labelLightStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         Flexible(
                           child: EmojiText(
                             selectedProxyName,
@@ -605,7 +728,9 @@ class _GroupHeader extends ConsumerWidget {
                       final isTestingThisGroup = delayTestCoordinator
                           .isTestingGroup(group.name);
                       return PressScale(
-                        enabled: !delayTestCoordinator.isTesting,
+                        enabled:
+                            !delayTestCoordinator.isTesting ||
+                            isTestingThisGroup,
                         child: SizedBox(
                           width: 44,
                           height: 36,
@@ -622,10 +747,14 @@ class _GroupHeader extends ConsumerWidget {
                                     ),
                                   )
                                 : Icon(context.resolveIcon(Icons.network_ping)),
-                            onPressed: delayTestCoordinator.isTesting
+                            onPressed: isTestingThisGroup
+                                ? () => cancelProxyDelayTests(ref)
+                                : delayTestCoordinator.isTesting
                                 ? null
                                 : () => _delayTest(context),
-                            tooltip: appLocalizations.startTest,
+                            tooltip: isTestingThisGroup
+                                ? '取消测速'
+                                : appLocalizations.startTest,
                           ),
                         ),
                       );

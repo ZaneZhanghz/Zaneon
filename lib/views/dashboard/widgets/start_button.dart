@@ -391,8 +391,10 @@ mixin StartToggleMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 /// Center start/stop action for the bottom navigation dock (Zaneon).
+/// A 60dp circle the dock raises [navBarCenterProtrusion] above its top
+/// edge, with the label sitting inside the dock below it.
 /// Running: solid gold with glow + pause icon + 停止 label.
-/// Stopped: muted grey + play icon + 启动 label.
+/// Stopped: black body, thin gold ring, gold play icon + 启动 label.
 class NavStartButton extends ConsumerStatefulWidget {
   const NavStartButton({super.key});
 
@@ -438,6 +440,9 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
       button: true,
       label: displayStart ? '停止' : '启动',
       child: GestureDetector(
+        // Opaque so the whole 60dp circle (plus label) is the touch target,
+        // comfortably above the 48dp minimum.
+        behavior: HitTestBehavior.opaque,
         onTap: onPressed,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -445,58 +450,56 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
             AnimatedContainer(
               duration: const Duration(milliseconds: 240),
               curve: Curves.easeOutCubic,
-              width: 50,
-              height: 50,
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: displayStart
-                    ? gold
-                    : colorScheme.surfaceContainerHighest,
-                border: Border.all(
-                  color: displayStart
-                      ? gold
-                      : colorScheme.outlineVariant.withValues(alpha: 0.7),
-                  width: 1,
-                ),
+                // Black body in both themes when stopped, so the gold ring
+                // and icon read as the brand mark; solid gold when running.
+                color: displayStart ? gold : const Color(0xFF101013),
+                border: Border.all(color: gold, width: 1.5),
                 boxShadow: displayStart
                     ? [
                         BoxShadow(
                           color: gold.withValues(alpha: 0.55),
-                          blurRadius: 18,
+                          blurRadius: 20,
                           spreadRadius: 1,
                         ),
                       ]
-                    : const [],
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
               ),
               child: busy
                   ? Padding(
-                      padding: const EdgeInsets.all(15),
+                      padding: const EdgeInsets.all(18),
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        color: displayStart
-                            ? Colors.black
-                            : colorScheme.onSurfaceVariant,
+                        color: displayStart ? Colors.black : gold,
                       ),
                     )
                   : Icon(
                       displayStart
                           ? Icons.pause_rounded
                           : Icons.play_arrow_rounded,
-                      size: 28,
-                      color: displayStart
-                          ? Colors.black
-                          : colorScheme.onSurfaceVariant,
+                      size: 32,
+                      color: displayStart ? Colors.black : gold,
                     ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               displayStart ? '停止' : '启动',
               style: TextStyle(
                 fontSize: 11,
+                height: 1.2,
                 fontWeight: FontWeight.w600,
-                color: displayStart
-                    ? gold
-                    : colorScheme.onSurfaceVariant,
+                // Scheme primary (not raw gold) so the label stays readable
+                // on the light dock as well as the dark one.
+                color: colorScheme.primary,
               ),
             ),
           ],

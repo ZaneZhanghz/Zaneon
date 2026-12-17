@@ -2,6 +2,7 @@ part of '../profiles.dart';
 
 class ProfileItem extends StatelessWidget {
   final Profile profile;
+  final List<Profile> profiles;
   final String? groupValue;
   final String? mergedInto;
   final bool nested;
@@ -12,6 +13,7 @@ class ProfileItem extends StatelessWidget {
   const ProfileItem({
     super.key,
     required this.profile,
+    required this.profiles,
     required this.groupValue,
     required this.onChanged,
     this.mergedInto,
@@ -164,7 +166,7 @@ class ProfileItem extends StatelessWidget {
     final style = context.textTheme.labelMedium?.toLight;
     final bundle = profile.bundle;
     if (bundle == null) {
-      return Text(
+      final bottomText = Text(
         [
           text,
           if (!nested)
@@ -173,6 +175,11 @@ class ProfileItem extends StatelessWidget {
         style: style,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+      );
+      if (onToggleExpanded == null) return bottomText;
+      return Padding(
+        padding: const EdgeInsets.only(right: 28),
+        child: bottomText,
       );
     }
     final failures = bundle.failures.length;
@@ -210,9 +217,30 @@ class ProfileItem extends StatelessWidget {
       tooltip: isExpanded
           ? appLocalizations.collapse
           : appLocalizations.bundleExpand,
-      icon: Icon(
-        context.resolveIcon(isExpanded ? Icons.expand_less : Icons.expand_more),
-        size: size,
+      icon: AnimatedRotation(
+        turns: isExpanded ? 0.5 : 0,
+        duration: midDuration,
+        curve: Curves.easeOutCubic,
+        child: Icon(context.resolveIcon(Icons.expand_more), size: size),
+      ),
+    );
+  }
+
+  Widget _buildNodeTree() {
+    // The tree is read-only: absorb taps and long presses so they do not
+    // reach the card's select / runtime-config-preview handlers. Buttons
+    // inside the tree still win their own gestures.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      onLongPress: () {},
+      onSecondaryTapUp: (_) {},
+      child: _ProfileNodeTree(
+        profile: profile,
+        profiles: profiles,
+        expanded: expanded ?? false,
+        groupValue: groupValue,
+        onChanged: onChanged,
       ),
     );
   }
@@ -854,57 +882,78 @@ class ProfileItem extends StatelessWidget {
               ),
       ),
     );
-    return Stack(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 36),
-                child: _buildTitleRow(context),
+        Stack(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 36),
+                    child: _buildTitleRow(context),
+                  ),
+                  _buildContentInfo(context),
+                ],
               ),
-              _buildContentInfo(context),
-            ],
-          ),
-        ),
-        Positioned(top: 6, right: 6, child: trailingWidget),
-        if (onToggleExpanded != null)
-          Positioned(
-            right: 6,
-            bottom: 4,
-            child: SizedBox.square(
-              dimension: 36,
-              child: _buildExpandButton(context),
             ),
-          ),
+            Positioned(top: 6, right: 6, child: trailingWidget),
+            if (onToggleExpanded != null)
+              Positioned(
+                right: 6,
+                bottom: 4,
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: _buildExpandButton(context),
+                ),
+              ),
+          ],
+        ),
+        _buildNodeTree(),
       ],
     );
   }
 
   Widget _buildTVLayout(BuildContext context) {
-    return Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: InkWell(
-            onTap: () => onChanged(profile.id),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [_buildTitleRow(context), _buildContentInfo(context)],
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: () => onChanged(profile.id),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildTitleRow(context),
+                      _buildContentInfo(context),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
+            if (onToggleExpanded != null)
+              _buildExpandButton(context, size: 24),
+            IconButton(
+              onPressed: () => _showTVMenu(context),
+              icon: const AppIcon(Icons.more_vert),
+            ),
+          ],
         ),
-        if (onToggleExpanded != null) _buildExpandButton(context, size: 24),
-        IconButton(
-          onPressed: () => _showTVMenu(context),
-          icon: const AppIcon(Icons.more_vert),
-        ),
+        _buildNodeTree(),
       ],
     );
   }

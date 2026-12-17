@@ -6,14 +6,13 @@ import 'package:bett_box/models/config.dart';
 import 'package:bett_box/providers/providers.dart';
 import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/widgets.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 
 import '../../models/common.dart';
-import 'card.dart';
 import 'common.dart';
+import 'source_groups.dart';
 
 typedef ProxyGroupViewKeyMap =
     Map<String, GlobalObjectKey<_ProxyGroupViewState>>;
@@ -196,9 +195,15 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
       builder: (_, _) {
         final isTesting = delayTestCoordinator.isTesting;
         return IconButton(
-          onPressed: isTesting ? null : delayTestCurrentGroup,
-          icon: Icon(context.resolveIcon(Icons.network_ping)),
-          tooltip: appLocalizations.startTest,
+          onPressed: isTesting
+              ? () => cancelProxyDelayTests(ref)
+              : delayTestCurrentGroup,
+          icon: Icon(
+            context.resolveIcon(
+              isTesting ? Icons.stop_circle_outlined : Icons.network_ping,
+            ),
+          ),
+          tooltip: isTesting ? '取消测速' : appLocalizations.startTest,
         );
       },
     );
@@ -453,36 +458,10 @@ class ProxyGroupView extends ConsumerStatefulWidget {
 
 class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
   late final ScrollController _controller;
+  final ProxySourceExpansion _sourceExpansion = ProxySourceExpansion();
 
   List<Proxy> proxies = [];
   String? testUrl;
-  List<Proxy>? _cachedProxies;
-  List<String>? _cachedKeys;
-  Map<String, int>? _cachedIndexByKey;
-
-  List<String>? _buildUniqueKeysIfNeeded(List<Proxy> items) {
-    final seen = <String>{};
-    var hasDuplicates = false;
-    for (final item in items) {
-      if (!seen.add(item.name)) {
-        hasDuplicates = true;
-        break;
-      }
-    }
-    if (!hasDuplicates) return null;
-    final counts = <String, int>{};
-    return [
-      for (final item in items)
-        () {
-          final count = counts[item.name] ?? 0;
-          counts[item.name] = count + 1;
-          return count == 0 ? item.name : '${item.name}#$count';
-        }(),
-    ];
-  }
-
-  String _keyOf(List<Proxy> items, int index) =>
-      _cachedKeys?[index] ?? items[index].name;
 
   @override
   void initState() {
@@ -506,22 +485,62 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
     super.dispose();
   }
 
-  void scrollToSelected() {
-    if (!_controller.hasClients || _controller.position.maxScrollExtent == 0) {
-      return;
-    }
-    _controller.animateTo(
-      min(
-        8 +
-            getScrollToSelectedOffset(
-              groupName: widget.group.name,
-              proxies: proxies,
-            ),
-        _controller.position.maxScrollExtent,
-      ),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeIn,
+  List<ProxySourceSection> _sectionsOf(List<Proxy> sortedProxies) {
+    return buildProxySourceSections(
+      proxies: sortedProxies,
+      currentProfile: ref.read(currentProfileProvider),
+      profiles: ref.read(profilesProvider),
+      groupNames: {for (final group in ref.read(groupsProvider)) group.name},
     );
+  }
+
+  List<ProxySourceRow> _rowsOf(List<Proxy> sortedProxies) {
+    final sections = _sectionsOf(sortedProxies);
+    final selectedName = ref
+        .read(getSelectedProxyNameProvider(widget.group.name))
+        .getSafeValue('');
+    final searching = ref.read(queryProvider).isNotEmpty;
+    // Cards keep the slightly taller tab extent; 12 is the grid gap.
+    final itemExtent = getItemHeight(widget.cardType) + 4;
+    return buildProxySourceRows(
+      sections: sections,
+      columns: widget.columns,
+      nodeRowExtent: itemExtent + 12,
+      headerExtent: proxySourceHeaderHeight + 12,
+      isExpandedOf: (section) => _sourceExpansion.isExpanded(
+        groupName: widget.group.name,
+        section: section,
+        sections: sections,
+        selectedName: selectedName,
+        searching: searching,
+      ),
+    );
+  }
+
+  void scrollToSelected() {
+    final selectedName = ref
+        .read(getSelectedProxyNameProvider(widget.group.name))
+        .getSafeValue('');
+    final sections = _sectionsOf(proxies);
+    if (sections.length > 1) {
+      for (final section in sections) {
+        if (section.contains(selectedName)) {
+          _sourceExpansion.expand(widget.group.name, section.key);
+        }
+      }
+    }
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      final rowOffset = selectedName.isEmpty
+          ? null
+          : proxySourceRowOffsetOf(_rowsOf(proxies), selectedName);
+      _controller.animateTo(
+        min(12 + (rowOffset ?? 0), _controller.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeIn,
+      );
+    });
   }
 
   @override
@@ -536,11 +555,23 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
     }
     proxies = sortedProxies;
     testUrl = widget.group.testUrl;
-    if (!identical(_cachedProxies, sortedProxies)) {
-      _cachedProxies = sortedProxies;
-      _cachedIndexByKey = null;
-      _cachedKeys = _buildUniqueKeysIfNeeded(sortedProxies);
-    }
+    // Rebuild sections when bundle membership or member labels change.
+    ref.watch(
+      currentProfileProvider.select((profile) {
+        final bundle = profile?.bundle;
+        if (profile == null) return '';
+        if (bundle == null) return profile.id;
+        return '${profile.id}|${bundle.members.map((m) => '${m.id}:${m.prefix}').join(',')}';
+      }),
+    );
+    ref.watch(
+      profilesProvider.select(
+        (profiles) => profiles
+            .map((profile) => '${profile.id}:${profile.label}')
+            .join('|'),
+      ),
+    );
+    final rows = _rowsOf(sortedProxies);
     final baseBottom =
         sortedProxies.isNotEmpty && sortedProxies.length % widget.columns == 0
         ? 88.0
@@ -553,44 +584,50 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
       alignment: Alignment.topCenter,
       child: CommonScrollBar(
         controller: _controller,
-        child: GridView.builder(
+        child: CustomScrollView(
           key: _getPageStorageKey(),
           controller: _controller,
-          scrollCacheExtent: const ScrollCacheExtent.viewport(1.0),
-          padding: EdgeInsets.only(
-            top: 12,
-            left: 16,
-            right: 16,
-            bottom: baseBottom + extra,
-          ),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: widget.columns,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            // Slightly taller than the shared item height so the name /
-            // type / delay hierarchy breathes inside the larger radius.
-            mainAxisExtent: getItemHeight(widget.cardType) + 4,
-          ),
-          itemCount: sortedProxies.length,
-          addAutomaticKeepAlives: false,
-          findChildIndexCallback: (key) {
-            final map = _cachedIndexByKey ??= {
-              for (var i = 0; i < sortedProxies.length; i++)
-                _keyOf(sortedProxies, i): i,
-            };
-            return map[(key as ValueKey<String>).value];
-          },
-          itemBuilder: (_, index) {
-            final proxy = sortedProxies[index];
-            return ProxyCard(
-              key: ValueKey<String>(_keyOf(sortedProxies, index)),
-              testUrl: widget.group.testUrl,
-              groupType: widget.group.type,
-              type: widget.cardType,
-              proxy: proxy,
-              groupName: widget.group.name,
-            );
-          },
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.only(
+                top: 12,
+                left: 16,
+                right: 16,
+                bottom: baseBottom + extra,
+              ),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final row = rows[index];
+                    return ProxySourceRowView(
+                      key: ValueKey(
+                        row.isHeader
+                            ? 'src_${row.section.key}'
+                            : row.proxyKeys.first,
+                      ),
+                      group: widget.group,
+                      row: row,
+                      columns: widget.columns,
+                      cardType: widget.cardType,
+                      gap: 12,
+                      onToggleSection: row.isHeader
+                          ? () {
+                              _sourceExpansion.toggle(
+                                widget.group.name,
+                                row.section.key,
+                                row.expanded,
+                              );
+                              setState(() {});
+                            }
+                          : null,
+                    );
+                  },
+                  childCount: rows.length,
+                  addAutomaticKeepAlives: false,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -619,6 +656,10 @@ class _DelayTestButtonState extends ConsumerState<DelayTestButton>
   bool get _isTesting => delayTestCoordinator.isTestingGroup(widget.groupName);
 
   Future<void> _healthcheck() async {
+    if (_isTesting) {
+      cancelProxyDelayTests(ref);
+      return;
+    }
     if (delayTestCoordinator.isTesting) {
       return;
     }
@@ -678,8 +719,10 @@ class _DelayTestButtonState extends ConsumerState<DelayTestButton>
             WallpaperFab(
               child: FloatingActionButton.extended(
                 heroTag: null,
+                tooltip: _isTesting ? '取消测速' : appLocalizations.startTest,
                 onPressed:
-                    delayTestCoordinator.isTesting || widget.groupName.isEmpty
+                    widget.groupName.isEmpty ||
+                        (delayTestCoordinator.isTesting && !_isTesting)
                     ? null
                     : _healthcheck,
                 icon: Transform.scale(

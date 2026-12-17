@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -21,6 +24,7 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'add_profile.dart';
 import 'nodes.dart';
 
+part 'profiles/node_tree.dart';
 part 'profiles/profile_item.dart';
 part 'profiles/reorder_sheet.dart';
 
@@ -33,26 +37,7 @@ class ProfilesView extends ConsumerStatefulWidget {
 
 class _ProfilesViewState extends ConsumerState<ProfilesView>
     with TickerProviderStateMixin {
-  static final _expandSlide = Tween<Offset>(
-    begin: const Offset(0, -0.16),
-    end: Offset.zero,
-  );
-  static final List<CurveTween> _rowFadeTweens = List<CurveTween>.generate(7, (
-    index,
-  ) {
-    final begin = index * 0.07;
-    return CurveTween(
-      curve: Interval(begin, begin + 0.58, curve: Curves.easeOutCubic),
-    );
-  }, growable: false);
-
   Function? applyConfigDebounce;
-  final Set<String> _expanded = {};
-  late final AnimationController _expandController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-    value: 1,
-  );
   late final AnimationController _flashController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
@@ -75,7 +60,6 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
   ]);
   static const _searchLimit = 12;
 
-  String? _expandingId;
   String _query = '';
   final _scrollController = ScrollController();
   bool get _showNodes => ref.read(profilesSlideProvider).showNodes;
@@ -109,31 +93,14 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
       HapticFeedback.selectionClick();
     }
     setState(() {
-      if (_expanded.remove(id)) {
-        if (_expandingId == id) _expandingId = null;
-        return;
+      if (!_profileTreeExpandedCards.remove(id)) {
+        _profileTreeExpandedCards.add(id);
       }
-      _expanded.add(id);
-      if (!TickerMode.valuesOf(context).enabled) return;
-      _expandingId = id;
-      _expandController.forward(from: 0);
     });
-  }
-
-  Widget _buildRevealed(Widget child, int row) {
-    final animation = _expandController.drive(_rowFadeTweens[math.min(row, 6)]);
-    return FadeTransition(
-      opacity: animation,
-      child: SlideTransition(
-        position: animation.drive(_expandSlide),
-        child: child,
-      ),
-    );
   }
 
   @override
   void dispose() {
-    _expandController.dispose();
     _flashController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -144,16 +111,14 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
     List<Profile> profiles,
     String? currentProfileId, {
     bool nested = false,
-    bool? expanded,
   }) {
     return ProfileItem(
       key: Key(profile.id),
       profile: profile,
+      profiles: profiles,
       nested: nested,
-      expanded: expanded,
-      onToggleExpanded: expanded == null
-          ? null
-          : () => _toggleExpanded(profile.id),
+      expanded: _profileTreeExpandedCards.contains(profile.id),
+      onToggleExpanded: () => _toggleExpanded(profile.id),
       mergedInto: switch (profiles.bundlesOf(profile.id).firstOrNull) {
         final bundle? => bundle.label ?? bundle.id,
         null => null,
@@ -165,6 +130,27 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
     );
   }
 
+  GridItem _buildGridItem(
+    Profile profile,
+    List<Profile> profiles,
+    String? currentProfileId,
+    int columns, {
+    bool nested = false,
+  }) {
+    return GridItem(
+      key: ValueKey(profile.id),
+      crossAxisCellCount: _profileTreeExpandedCards.contains(profile.id)
+          ? columns
+          : 1,
+      child: _buildProfileItem(
+        profile,
+        profiles,
+        currentProfileId,
+        nested: nested,
+      ),
+    );
+  }
+
   List<GridItem> _buildGridItems(
     List<Profile> profiles,
     String? currentProfileId,
@@ -172,60 +158,30 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
     Set<String> folded,
   ) {
     final items = <GridItem>[];
+    var currentShown = false;
     for (final profile in profiles) {
       if (folded.contains(profile.id)) continue;
+      items.add(_buildGridItem(profile, profiles, currentProfileId, columns));
+      // Members of a collapsed bundle stay hidden behind its node tree,
+      // except the current profile, which keeps its card under the bundle.
       final bundle = profile.bundle;
-      if (bundle == null || !bundle.collapsed || bundle.members.isEmpty) {
-        items.add(
-          GridItem(
-            key: ValueKey(profile.id),
-            child: _buildProfileItem(profile, profiles, currentProfileId),
-          ),
-        );
+      if (currentShown ||
+          bundle == null ||
+          !bundle.collapsed ||
+          currentProfileId == null ||
+          !bundle.members.any((member) => member.id == currentProfileId)) {
         continue;
       }
-      final expanded = _expanded.contains(profile.id);
+      final current = profiles.getProfile(currentProfileId);
+      if (current == null) continue;
+      currentShown = true;
       items.add(
-        GridItem(
-          key: ValueKey(profile.id),
-          crossAxisCellCount: columns,
-          child: _buildProfileItem(
-            profile,
-            profiles,
-            currentProfileId,
-            expanded: expanded,
-          ),
-        ),
-      );
-      final members = [
-        for (final member in bundle.members)
-          if (profiles.getProfile(member.id) case final target?
-              when expanded || target.id == currentProfileId)
-            target,
-      ];
-      if (members.isEmpty) continue;
-      final revealing = expanded && _expandingId == profile.id;
-      var revealed = 0;
-      items.add(
-        GridItem(
-          key: ValueKey('${profile.id}/members'),
-          crossAxisCellCount: columns,
-          child: _ProfileFold(
-            columns: columns,
-            children: [
-              for (final member in members)
-                switch (_buildProfileItem(
-                  member,
-                  profiles,
-                  currentProfileId,
-                  nested: true,
-                )) {
-                  final child when revealing && member.id != currentProfileId =>
-                    _buildRevealed(child, revealed++ ~/ columns),
-                  final child => child,
-                },
-            ],
-          ),
+        _buildGridItem(
+          current,
+          profiles,
+          currentProfileId,
+          columns,
+          nested: true,
         ),
       );
     }
@@ -509,13 +465,11 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
             ? _buildGridItems(profiles, currentProfileId, columns, folded)
             : [
                 for (final profile in matches)
-                  GridItem(
-                    key: ValueKey(profile.id),
-                    child: _buildProfileItem(
-                      profile,
-                      profiles,
-                      currentProfileId,
-                    ),
+                  _buildGridItem(
+                    profile,
+                    profiles,
+                    currentProfileId,
+                    columns,
                   ),
               ];
         return ScrollEdgeRise(
@@ -572,31 +526,3 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
   }
 }
 
-class _ProfileFold extends StatelessWidget {
-  final int columns;
-  final List<Widget> children;
-
-  const _ProfileFold({required this.columns, required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    final grid = Grid(
-      rowAligned: true,
-      mainAxisSpacing: 14,
-      crossAxisSpacing: 14,
-      crossAxisCount: columns,
-      children: [for (final child in children) GridItem(child: child)],
-    );
-    if (columns > 1) return grid;
-    return Container(
-      margin: const EdgeInsets.only(left: 6),
-      padding: const EdgeInsets.only(left: 12),
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: context.colorScheme.outlineVariant, width: 2),
-        ),
-      ),
-      child: grid,
-    );
-  }
-}

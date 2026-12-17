@@ -52,6 +52,9 @@ const restartAutoStartKey = 'restart_auto_start';
 const double dialogCommonWidth = 300;
 const repository = 'ZaneZhanghz/Zaneon';
 const ipInfoToken = String.fromEnvironment('IPINFO_TOKEN', defaultValue: '');
+/// Bundled Mihomo core baseline. Update together with core syncs
+/// (and pin CORE_VERSION in CI to the same value).
+const coreVersion = '1.19.35';
 const defaultExternalControllerPort = 9090;
 const maxMobileWidth = 600;
 const maxLaptopWidth = 840;
@@ -61,7 +64,7 @@ double getFloatingBottomBarReserveHeight(BuildContext context) {
     MediaQuery.viewPaddingOf(context).bottom,
     MediaQuery.paddingOf(context).bottom,
   );
-  return 84.0 + (viewBottom > 12 ? viewBottom - 12 : 0);
+  return 96.0 + (viewBottom > 12 ? viewBottom - 12 : 0);
 }
 
 double getFloatingBottomBarFABReserveHeight(BuildContext context) {

@@ -390,14 +390,28 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Zaneon',
-              style: TextStyle(
-                fontFamily: 'Sacramento',
-                fontSize: 34,
-                height: 1.0,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+            // Brand signature with the PRE badge hugging its right side,
+            // baseline-aligned, instead of trailing after the flexible
+            // title where it drifted to the far edge of the app bar.
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  'Zaneon',
+                  style: TextStyle(
+                    fontFamily: 'Sacramento',
+                    fontSize: 34,
+                    height: 1.0,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                if (globalState.isPre) ...[
+                  const SizedBox(width: 7),
+                  const _PreviewMark(),
+                ],
+              ],
             ),
             const SizedBox(width: 10),
             Flexible(
@@ -407,7 +421,6 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (globalState.isPre) const _PreviewMark(),
             const _UpdateMark(),
           ],
         ),
@@ -614,7 +627,9 @@ class _PreviewMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     return Container(
-      margin: const EdgeInsets.only(left: 8, top: 4),
+      // No margin: the title row spaces this badge 7dp from the Sacramento
+      // signature and baseline-aligns it, so any margin here would break
+      // both the gap and the baseline.
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(5),

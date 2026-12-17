@@ -82,19 +82,11 @@ jobs:
             compatible: true
             standard: true
           - platform: macos
-            os: macos-26
+            os: macos-14
             arch: arm64
           - platform: macos
-            os: macos-26
+            os: macos-14
             arch: amd64
-          - platform: macos
-            os: macos-26
-            arch: arm64
-            standard: true
-          - platform: macos
-            os: macos-26
-            arch: amd64
-            standard: true
           - platform: linux
             os: ubuntu-22.04
             arch: amd64

@@ -340,7 +340,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       ),
     );
 
-    final spacing = 12.mAp;
+    final spacing = 16.mAp;
     final sizes = ref.watch(
       appSettingProvider.select(
         (state) => system.isAndroid
@@ -584,7 +584,7 @@ class _DashboardTitleDialogState extends State<_DashboardTitleDialog> {
             showCursor: tv.showCursor,
             controller: _controller,
             decoration: InputDecoration(
-              hintText: 'Have fun with Bettbox',
+              hintText: 'Have fun with Zaneon',
               errorText: _errorText,
               border: const OutlineInputBorder(),
             ),

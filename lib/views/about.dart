@@ -282,7 +282,13 @@ class AboutView extends StatelessWidget {
                         children: [
                           Text(
                             appName,
-                            style: Theme.of(context).textTheme.headlineSmall,
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  fontFamily: 'Sacramento',
+                                  fontSize: 40,
+                                  height: 1.0,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
                           ),
                           Row(
                             mainAxisSize: MainAxisSize.min,

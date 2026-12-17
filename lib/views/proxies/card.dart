@@ -356,7 +356,7 @@ class ProxyCard extends StatelessWidget {
         final card = Stack(
           children: [
             CommonCard(
-              radius: 20.0,
+              radius: 24.0,
               subtle: true,
               elevated: false,
               clipBehavior: Clip.none,

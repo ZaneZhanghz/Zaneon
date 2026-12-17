@@ -210,7 +210,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
     final shadowStrength = isLight ? 1.0 : 3.0;
 
     const itemTextStyle = TextStyle(
-      fontSize: 10.5,
+      fontSize: 11.5,
       fontWeight: FontWeight.w500,
     );
 
@@ -421,8 +421,8 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                       count: count,
                                       slot: navBarSlotResistance,
                                       color: primaryColor,
-                                      baseAlpha: isLight ? 0.12 : 0.20,
-                                      activeAlpha: isLight ? 0.18 : 0.26,
+                                      baseAlpha: isLight ? 0.16 : 0.24,
+                                      activeAlpha: isLight ? 0.24 : 0.32,
                                     ),
                                   ),
                                 ),

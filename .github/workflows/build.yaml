@@ -85,7 +85,7 @@ jobs:
             os: macos-15
             arch: arm64
           - platform: macos
-            os: macos-14
+            os: macos-15
             arch: amd64
           - platform: linux
             os: ubuntu-22.04

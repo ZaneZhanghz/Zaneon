@@ -11,7 +11,7 @@ import 'text.dart';
 import 'wallpaper.dart';
 
 class GroupTabBar extends ConsumerStatefulWidget {
-  static const double height = 36;
+  static const double height = 40;
 
   final TabController controller;
   final List<String> labels;
@@ -338,15 +338,8 @@ class _GroupTabBarState extends ConsumerState<GroupTabBar> {
         ? colorScheme.surfaceContainerLowest
         : colorScheme.surfaceContainerLow;
     final unselectedBg = solidBg.withValues(alpha: opacity);
-    final selectedBg = isLight
-        ? Color.alphaBlend(
-            colorScheme.secondaryContainer.withValues(alpha: 0.78),
-            colorScheme.surfaceContainerLowest,
-          )
-        : Color.alphaBlend(
-            colorScheme.primary.withValues(alpha: 0.18),
-            solidBg,
-          );
+    // Zaneon: FlClash-style solid gold selected pill in both modes.
+    final selectedBg = colorScheme.primary;
     final unselectedBorder = opacity == null
         ? colorScheme.outlineVariant.withValues(alpha: isLight ? 0.35 : 0.16)
         : WallpaperScope.borderSideOf(colorScheme).color;
@@ -354,9 +347,7 @@ class _GroupTabBarState extends ConsumerState<GroupTabBar> {
       alpha: isLight ? 0.45 : 0.55,
     );
     final unselectedText = colorScheme.onSurfaceVariant;
-    final selectedText = isLight
-        ? colorScheme.onSecondaryContainer
-        : colorScheme.primary;
+    final selectedText = colorScheme.onPrimary;
 
     final textStyle = context.textTheme.bodyMedium?.copyWith(
       fontSize: 13,

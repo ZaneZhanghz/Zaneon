@@ -268,22 +268,45 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                 dividerColor: Colors.transparent,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
+                // FlClash-style group strip: the selected group is a solid
+                // brand-gold pill with dark text, idle groups stay bare.
                 indicator: BoxDecoration(
-                  color: context.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
+                  color: context.colorScheme.primary,
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 indicatorColor: Colors.transparent,
-                labelColor: context.colorScheme.onPrimaryContainer,
+                labelColor: context.colorScheme.onPrimary,
                 unselectedLabelColor: context.colorScheme.onSurfaceVariant,
+                labelStyle: context.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                unselectedLabelStyle: context.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
                 tabs: [
                   for (final group in groups)
                     Tab(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
+                          horizontal: 16,
+                          vertical: 8,
                         ),
-                        child: EmojiText(group.name),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            EmojiText(group.name),
+                            const SizedBox(width: 6),
+                            // No color: inherits the tab label color, so the
+                            // count flips with the selected pill.
+                            Text(
+                              '${group.all.length}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                 ],
@@ -319,13 +342,33 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   Widget _buildGroupTabBar(List<Group> groups) {
     final controller = _tabController;
     if (controller == null) return const SizedBox();
+    final colorScheme = context.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
-      child: GroupTabBar(
-        controller: controller,
-        labels: [for (final group in groups) group.name],
-        onMore: _openMoreMenu,
-        moreOpen: _moreMenuOpenNotifier,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+      // GroupTabBar (lib/widgets/group_tab_bar.dart) paints its selected
+      // pill from secondaryContainer/onSecondaryContainer in light mode;
+      // scope those to the brand gold here so the selected group reads as
+      // a solid gold pill with dark text, FlClash-style. Its dark-mode
+      // pill is a fixed primary-alpha tint inside that widget and cannot
+      // be strengthened from this file.
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: colorScheme.copyWith(
+            secondaryContainer: colorScheme.primary,
+            onSecondaryContainer: colorScheme.onPrimary,
+          ),
+        ),
+        child: GroupTabBar(
+          controller: controller,
+          // GroupTabBar takes plain label strings, so the node count rides
+          // in the label at the same size; a smaller count needs a label
+          // API change in group_tab_bar.dart.
+          labels: [
+            for (final group in groups) '${group.name} · ${group.all.length}',
+          ],
+          onMore: _openMoreMenu,
+          moreOpen: _moreMenuOpenNotifier,
+        ),
       ),
     );
   }
@@ -515,16 +558,18 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
           controller: _controller,
           scrollCacheExtent: const ScrollCacheExtent.viewport(1.0),
           padding: EdgeInsets.only(
-            top: 8,
+            top: 12,
             left: 16,
             right: 16,
             bottom: baseBottom + extra,
           ),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: widget.columns,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            mainAxisExtent: getItemHeight(widget.cardType),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            // Slightly taller than the shared item height so the name /
+            // type / delay hierarchy breathes inside the larger radius.
+            mainAxisExtent: getItemHeight(widget.cardType) + 4,
           ),
           itemCount: sortedProxies.length,
           addAutomaticKeepAlives: false,

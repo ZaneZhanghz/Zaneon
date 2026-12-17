@@ -8,6 +8,7 @@ import 'package:bett_box/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'flclash_hero.dart';
 import 'tile.dart';
 
 class NetworkSpeed extends ConsumerWidget {
@@ -18,13 +19,17 @@ class NetworkSpeed extends ConsumerWidget {
   // Cache as const
   static const _initPoints = [Point(0, 0), Point(1, 0)];
 
-  static List<Point> _getPoints(List<Traffic> traffics) {
+  static List<Point> _getPoints(List<Traffic> traffics, {required bool up}) {
     if (traffics.isEmpty) return _initPoints;
     final count = traffics.length;
     return List<Point>.generate(count + 2, (index) {
       if (index == 0) return _initPoints[0];
       if (index == 1) return _initPoints[1];
-      return Point(index.toDouble(), traffics[index - 2].speed.toDouble());
+      final traffic = traffics[index - 2];
+      return Point(
+        index.toDouble(),
+        (up ? traffic.up.value : traffic.down.value).toDouble(),
+      );
     }, growable: false);
   }
 
@@ -33,43 +38,161 @@ class NetworkSpeed extends ConsumerWidget {
     return traffics.last;
   }
 
-  Widget _speedValue(
-    BuildContext context,
-    IconData icon,
-    TrafficValue value, {
-    required bool primary,
+  /// FlClash-style inner block: label row, big value + unit, Total line,
+  /// waveform along the bottom when there is room for it.
+  Widget _speedBlock(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required TrafficValue value,
+    required TrafficValue total,
+    required List<Point>? points,
   }) {
     final colorScheme = context.colorScheme;
-    return Row(
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppIcon(
-          icon,
-          size: primary ? 16 : 14,
-          color: primary ? colorScheme.primary : colorScheme.onSurfaceVariant,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon(icon, size: 14, color: colorScheme.primary),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              maxLines: 1,
+              style: context.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                height: 1,
+              ),
+            ),
+          ],
         ),
-        Text(
-          value.showValue,
-          style: primary
-              ? context.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  height: 1,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                )
-              : context.textTheme.titleSmall?.copyWith(
-                  height: 1,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              value.showValue,
+              maxLines: 1,
+              style: context.textTheme.headlineSmall?.copyWith(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '${value.showUnit}/s',
+              maxLines: 1,
+              style: context.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                height: 1,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 3),
+        const SizedBox(height: 4),
         Text(
-          '${value.showUnit}/s',
-          style: context.textTheme.bodySmall?.copyWith(
+          '${appLocalizations.dashboardTotal} ${total.show}',
+          maxLines: 1,
+          style: context.textTheme.labelSmall?.copyWith(
             color: colorScheme.onSurfaceVariant,
+            height: 1,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          if (points != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 36,
+              child: LineChart(
+                gradient: true,
+                color: colorScheme.primary,
+                points: points,
+              ),
+            ),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.topStart,
+                child: content,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _blocks(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool stacked,
+    required bool withChart,
+  }) {
+    return RepaintBoundary(
+      child: ValueListenableBuilder<int>(
+        valueListenable: dashboardRefreshManager.tick1s,
+        builder: (_, _, _) {
+          final traffics = ref.read(trafficsProvider).list;
+          final traffic = _getLastTraffic(traffics);
+          final total = ref.read(totalTrafficProvider);
+          final up = _speedBlock(
+            context,
+            icon: Icons.arrow_upward_rounded,
+            label: appLocalizations.upload,
+            value: traffic.up,
+            total: total.up,
+            points: withChart ? _getPoints(traffics, up: true) : null,
+          );
+          final down = _speedBlock(
+            context,
+            icon: Icons.arrow_downward_rounded,
+            label: appLocalizations.download,
+            value: traffic.down,
+            total: total.down,
+            points: withChart ? _getPoints(traffics, up: false) : null,
+          );
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: up),
+                const SizedBox(height: 10),
+                Expanded(child: down),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: up),
+              const SizedBox(width: 12),
+              Expanded(child: down),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -79,87 +202,29 @@ class NetworkSpeed extends ConsumerWidget {
     DashboardTileSize size,
   ) {
     final isTall = size == DashboardTileSize.tall;
-    final primaryColor = context.colorScheme.primary;
+    final isLarge = size == DashboardTileSize.large;
     return DashboardTileCard(
       size: size,
       info: Info(
         label: appLocalizations.networkSpeed,
         iconData: Icons.speed_sharp,
       ),
-      mark: DashboardDecor.icon(context, Icons.speed_sharp, 80),
-      markAngle: -0.2,
+      // One-row tiles hide the header: the blocks already carry
+      // upload/download labels, and the numbers need the height.
+      showHeader: isTall || isLarge,
       onPressed: () => BaseNavigator.push(context, const SpeedTestPage()),
-      child: RepaintBoundary(
-        child: ValueListenableBuilder<int>(
-          valueListenable: dashboardRefreshManager.tick1s,
-          builder: (_, _, _) {
-            final traffics = ref.read(trafficsProvider).list;
-            final points = _getPoints(traffics);
-            final traffic = _getLastTraffic(traffics);
-            final down = _speedValue(
-              context,
-              Icons.arrow_downward_rounded,
-              traffic.down,
-              primary: true,
-            );
-            final up = _speedValue(
-              context,
-              Icons.arrow_upward_rounded,
-              traffic.up,
-              primary: false,
-            );
-            final chart = LineChart(
-              gradient: true,
-              color: primaryColor,
-              points: points,
-            );
-            if (isTall) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [down, const SizedBox(height: 6), up],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(child: chart),
-                ],
-              );
-            }
-            return LayoutBuilder(
-              builder: (_, box) => Stack(
-                children: [
-                  PositionedDirectional(
-                    end: 0,
-                    bottom: 0,
-                    width: box.maxWidth * 0.42,
-                    height: box.maxHeight * 0.85,
-                    child: chart,
-                  ),
-                  PositionedDirectional(
-                    start: 16,
-                    bottom: 14,
-                    width: box.maxWidth * 0.58 - 24,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [down, const SizedBox(width: 14), up],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          isTall ? 12 : 16,
+          isTall || isLarge ? 6 : 12,
+          isTall ? 12 : 16,
+          isTall || isLarge ? 16 : 12,
+        ),
+        child: _blocks(
+          context,
+          ref,
+          stacked: isTall,
+          withChart: isTall || isLarge,
         ),
       ),
     );
@@ -169,57 +234,19 @@ class NetworkSpeed extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final size = this.size;
     if (size != null) return _buildTile(context, ref, size);
-    final color = context.colorScheme.onSurfaceVariant.opacity80;
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    // Native (large) form: same inner blocks as the tile version.
     return SizedBox(
       height: getWidgetHeight(context, 2),
       child: CommonCard(
+        radius: flClashCardRadius,
         onPressed: () => BaseNavigator.push(context, const SpeedTestPage()),
         info: Info(
           label: appLocalizations.networkSpeed,
           iconData: Icons.speed_sharp,
         ),
-        child: RepaintBoundary(
-          child: ValueListenableBuilder<int>(
-            valueListenable: dashboardRefreshManager.tick1s,
-            builder: (_, _, _) {
-              final traffics = ref.read(trafficsProvider).list;
-              final points = _getPoints(traffics);
-              final speedText = _getLastTraffic(traffics).toSpeedText();
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    child: Padding(
-                      padding: const EdgeInsets.only(
-                        top: 16,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                      ),
-                      child: LineChart(
-                        gradient: true,
-                        color: primaryColor,
-                        points: points,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: Transform.translate(
-                      offset: const Offset(-16, -20),
-                      child: Text(
-                        speedText,
-                        style: context.textTheme.bodySmall?.copyWith(
-                          color: color,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+          child: _blocks(context, ref, stacked: false, withChart: true),
         ),
       ),
     );

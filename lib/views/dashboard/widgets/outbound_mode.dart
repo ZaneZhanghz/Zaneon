@@ -4,6 +4,7 @@ import 'package:bett_box/providers/providers.dart';
 import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/widgets.dart';
 
+import 'flclash_hero.dart';
 import 'quick_options.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -24,78 +25,26 @@ class OutboundMode extends StatelessWidget {
             patchClashConfigProvider.select((state) => state.mode),
           );
           return CommonCard(
+            radius: flClashCardRadius,
             info: Info(
               label: appLocalizations.outboundMode,
               iconData: Icons.call_split_sharp,
             ),
             child: Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 16),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
               child: Column(
-                mainAxisSize: MainAxisSize.max,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final item in Mode.values)
-                    Flexible(
-                      fit: FlexFit.tight,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: FocusStateBuilder(
-                          builder: (context, isFocused) {
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () {
-                                globalState.appController.changeMode(item);
-                              },
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  color: isFocused && globalState.isAndroidTV
-                                      ? context.colorScheme.primary.withValues(
-                                          alpha: 0.15,
-                                        )
-                                      : Colors.transparent,
-                                  border: isFocused && globalState.isAndroidTV
-                                      ? Border.all(
-                                          color: context.colorScheme.primary,
-                                          width: 2,
-                                        )
-                                      : null,
-                                ),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 16.ap,
-                                  vertical: 8.ap,
-                                ),
-                                child: Row(
-                                  children: [
-                                    AppIcon(
-                                      item == mode
-                                          ? Icons.check_circle_rounded
-                                          : Icons.circle_outlined,
-                                      size: 21,
-                                      color: item == mode
-                                          ? context.colorScheme.primary
-                                          : context.colorScheme.onSurfaceVariant
-                                                .withValues(alpha: 0.6),
-                                    ),
-                                    SizedBox(width: 12.ap),
-                                    Expanded(
-                                      child: Text(
-                                        Intl.message(item.name),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.toSoftBold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                  for (final item in Mode.values) ...[
+                    if (item != Mode.values.first) const SizedBox(height: 8),
+                    Expanded(
+                      child: _OutboundModePill(
+                        mode: item,
+                        selected: item == mode,
+                        vertical: false,
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -114,6 +63,7 @@ class OutboundModeV2 extends StatelessWidget {
     return SizedBox(
       height: getWidgetHeight(context, 1),
       child: CommonCard(
+        radius: flClashCardRadius,
         padding: EdgeInsets.zero,
         child: Column(
           children: [
@@ -127,7 +77,7 @@ class OutboundModeV2 extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(10.ap, 8.ap, 10.ap, 10.ap),
+                padding: EdgeInsets.fromLTRB(14.ap, 4.ap, 14.ap, 10.ap),
                 child: Consumer(
                   builder: (_, ref, _) {
                     final mode = ref.watch(
@@ -138,13 +88,12 @@ class OutboundModeV2 extends StatelessWidget {
                       children: [
                         for (final item in Mode.values) ...[
                           if (item != Mode.values.first)
-                            const SizedBox(width: 2),
+                            const SizedBox(width: 8),
                           Expanded(
-                            child: _OutboundModeButton(
+                            child: _OutboundModePill(
                               mode: item,
                               selected: item == mode,
-                              first: item == Mode.values.first,
-                              last: item == Mode.values.last,
+                              vertical: true,
                             ),
                           ),
                         ],
@@ -161,17 +110,18 @@ class OutboundModeV2 extends StatelessWidget {
   }
 }
 
-class _OutboundModeButton extends StatelessWidget {
+/// FlClash-style outbound mode pill: solid gold fill when selected,
+/// surfaceContainer fill otherwise. [vertical] puts the icon above the
+/// label (wide card); horizontal keeps icon + label in a row (tall card).
+class _OutboundModePill extends StatelessWidget {
   final Mode mode;
   final bool selected;
-  final bool first;
-  final bool last;
+  final bool vertical;
 
-  const _OutboundModeButton({
+  const _OutboundModePill({
     required this.mode,
     required this.selected,
-    required this.first,
-    required this.last,
+    required this.vertical,
   });
 
   IconData get _icon => switch (mode) {
@@ -183,70 +133,68 @@ class _OutboundModeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final isLight = colorScheme.brightness == Brightness.light;
     final foreground = selected
-        ? colorScheme.primary
-        : colorScheme.onSurfaceVariant.withValues(alpha: 0.82);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final full = Radius.circular(constraints.maxHeight / 2);
-        const inner = Radius.circular(8);
-        final shape = RoundedRectangleBorder(
-          borderRadius: BorderRadius.horizontal(
-            left: selected || first ? full : inner,
-            right: selected || last ? full : inner,
+        ? colorScheme.onPrimary
+        : colorScheme.onSurfaceVariant;
+    final label = Text(
+      Intl.message(mode.name),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.textTheme.bodyMedium?.copyWith(
+        color: foreground,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        height: 1,
+      ),
+    );
+    return FocusStateBuilder(
+      builder: (context, focused) {
+        final isFocused = globalState.isAndroidTV && focused;
+        return AnimatedContainer(
+          duration: midDuration,
+          curve: Curves.easeOutCubic,
+          decoration: ShapeDecoration(
+            color: selected
+                ? colorScheme.primary
+                : colorScheme.surfaceContainer,
+            shape: StadiumBorder(
+              side: isFocused
+                  ? BorderSide(color: colorScheme.primary, width: 2)
+                  : BorderSide.none,
+            ),
           ),
-        );
-        return FocusStateBuilder(
-          builder: (context, focused) {
-            final isFocused = globalState.isAndroidTV && focused;
-            return AnimatedContainer(
-              duration: midDuration,
-              curve: Curves.easeOutCubic,
-              decoration: ShapeDecoration(
-                color: selected
-                    ? colorScheme.primary.withValues(
-                        alpha: isLight ? 0.12 : 0.20,
-                      )
-                    : colorScheme.onSurface.withValues(
-                        alpha: isLight ? 0.04 : 0.06,
+          child: Material(
+            color: Colors.transparent,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => globalState.appController.changeMode(mode),
+              child: vertical
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AppIcon(_icon, size: 16, color: foreground),
+                        const SizedBox(height: 2),
+                        Flexible(child: label),
+                      ],
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          AppIcon(_icon, size: 19, color: foreground),
+                          const SizedBox(width: 10),
+                          Flexible(child: label),
+                          if (selected)
+                            AppIcon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: foreground,
+                            ),
+                        ],
                       ),
-                shape: shape.copyWith(
-                  side: isFocused
-                      ? BorderSide(color: colorScheme.primary, width: 2)
-                      : BorderSide.none,
-                ),
-              ),
-              child: Material(
-                color: Colors.transparent,
-                shape: shape,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => globalState.appController.changeMode(mode),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AppIcon(_icon, size: 17, color: foreground),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          Intl.message(mode.name),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: foreground,
-                            fontWeight: selected
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+                    ),
+            ),
+          ),
         );
       },
     );
@@ -314,18 +262,18 @@ class _StatusChip extends StatelessWidget {
         : colorScheme.onSurfaceVariant.withValues(alpha: 0.55);
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(999),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: AnimatedContainer(
           duration: midDuration,
-          padding: const EdgeInsets.fromLTRB(7, 3, 8, 3),
+          padding: const EdgeInsets.fromLTRB(9, 4, 10, 4),
           decoration: BoxDecoration(
             color: active
                 ? colorScheme.primary.withValues(alpha: isLight ? 0.12 : 0.20)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: active
                   ? colorScheme.primary.withValues(alpha: isLight ? 0.28 : 0.36)

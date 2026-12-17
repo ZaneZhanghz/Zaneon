@@ -13,14 +13,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'wallpaper.dart';
 
 Color navBarBodyColor(ColorScheme colorScheme) {
+  // FlClash-style floating dock: body sits one step deeper than the page
+  // surface so the bar reads as a raised capsule over the content.
   if (colorScheme.brightness == Brightness.light) {
-    return Color.lerp(
-      colorScheme.surface,
-      colorScheme.surfaceContainerLowest,
-      0.5,
-    )!;
+    return colorScheme.surfaceContainer;
   }
-  return colorScheme.surfaceContainerHigh;
+  return colorScheme.surfaceContainerLow;
 }
 
 double navBarSlotResistance(double slot, int count) {
@@ -93,7 +91,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
   late final ValueNotifier<int?> _pressedIndex = ValueNotifier(null);
   final ValueNotifier<double> _dragOffset = ValueNotifier(0.0);
 
-  static const double _horizontalInset = 17.0;
+  static const double _horizontalInset = 12.0;
 
   double? _posTarget;
   int? _jumpFromIndex;
@@ -202,6 +200,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
     final colorScheme = context.colorScheme;
     final isLight = colorScheme.brightness == Brightness.light;
     final primaryColor = colorScheme.primary;
+    final onPrimaryColor = colorScheme.onPrimary;
     final onSurfaceVariantColor = colorScheme.onSurfaceVariant;
 
     final opacity = WallpaperBackdrop.navBarOpacityOf(context);
@@ -210,7 +209,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
     final shadowStrength = isLight ? 1.0 : 3.0;
 
     const itemTextStyle = TextStyle(
-      fontSize: 11.5,
+      fontSize: 12,
       fontWeight: FontWeight.w500,
     );
 
@@ -369,7 +368,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
             child: LayoutBuilder(
               builder: (context, constraints) {
                 _barWidth = constraints.maxWidth;
-                const barHeight = 60.0;
+                const barHeight = 68.0;
                 final barShape = RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(barHeight / 2),
                 );
@@ -380,17 +379,17 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                       shape: barShape,
                       shadows: [
                         BoxShadow(
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
+                          blurRadius: 28,
+                          offset: const Offset(0, 10),
                           color: colorScheme.shadow.withValues(
-                            alpha: 0.08 * shadowStrength,
+                            alpha: 0.12 * shadowStrength,
                           ),
                         ),
                         BoxShadow(
-                          blurRadius: 3,
-                          offset: const Offset(0, 1),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
                           color: colorScheme.shadow.withValues(
-                            alpha: 0.04 * shadowStrength,
+                            alpha: 0.05 * shadowStrength,
                           ),
                         ),
                       ],
@@ -421,8 +420,11 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                       count: count,
                                       slot: navBarSlotResistance,
                                       color: primaryColor,
-                                      baseAlpha: isLight ? 0.16 : 0.24,
-                                      activeAlpha: isLight ? 0.24 : 0.32,
+                                      // Solid filled selection block, FlClash
+                                      // dock style; slight translucency only
+                                      // while lifted during a drag.
+                                      baseAlpha: 1.0,
+                                      activeAlpha: 0.94,
                                     ),
                                   ),
                                 ),
@@ -463,6 +465,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                       final isPressed = index == pressedIdx;
                                       final double itemScale;
                                       final Color itemColor;
+                                      var itemSelectFactor = 0.0;
                                       if (isNonAdjacentJump &&
                                           index > minJump &&
                                           index < maxJump) {
@@ -510,6 +513,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                           }
                                         }
 
+                                        itemSelectFactor = selectFactor;
                                         if (selectFactor <= 0.0 && !isPressed) {
                                           itemScale = 1.0;
                                           itemColor = onSurfaceVariantColor;
@@ -517,9 +521,12 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                           itemScale = isPressed
                                               ? (1.0 - 0.05 * liftValue)
                                               : (1.0 + 0.04 * selectFactor);
+                                          // Selected item sits on the solid
+                                          // primary block, so it takes the
+                                          // on-primary (dark on gold) color.
                                           itemColor = Color.lerp(
                                             onSurfaceVariantColor,
-                                            primaryColor,
+                                            onPrimaryColor,
                                             selectFactor,
                                           )!;
                                         }
@@ -536,7 +543,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                                 IconTheme(
                                                   data: IconThemeData(
                                                     color: itemColor,
-                                                    size: 22,
+                                                    size: 24,
                                                   ),
                                                   child:
                                                       context.resolveIconWidget(
@@ -544,11 +551,19 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                                       ) ??
                                                       item.icon,
                                                 ),
-                                                const SizedBox(height: 2),
+                                                const SizedBox(height: 3),
                                                 Text(
                                                   localizedLabels[index],
                                                   style: itemTextStyle.copyWith(
                                                     color: itemColor,
+                                                    // Discrete switch instead
+                                                    // of interpolating weight,
+                                                    // so the label does not
+                                                    // jitter mid-slide.
+                                                    fontWeight:
+                                                        itemSelectFactor > 0.5
+                                                            ? FontWeight.w600
+                                                            : FontWeight.w500,
                                                   ),
                                                   maxLines: 1,
                                                   overflow:
@@ -602,10 +617,14 @@ class NavBarPillPainter extends CustomPainter {
     this.track,
   }) : super(repaint: Listenable.merge([position, lift, dragOffset]));
 
-  static const double _restingGap = 4.0;
+  static const double _restingGap = 5.0;
+  static const double _liftedGap = 2.0;
+  static const double _restingRadius = 22.0;
 
   Rect pillRect(Size size) {
-    final gap = _restingGap * (1 - lift.value);
+    // The block swells slightly while lifted, but stays inset from the bar
+    // edge instead of bleeding to full height.
+    final gap = _restingGap + (_liftedGap - _restingGap) * lift.value;
     final pos = slot(position.value + dragOffset.value, count);
     final slotWidth = size.width / count;
     final base =
@@ -623,8 +642,10 @@ class NavBarPillPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = lift.value;
-    final restingRadius = (size.height - 2 * _restingGap) / 2;
-    final radius = restingRadius + (size.height / 2 - restingRadius) * t;
+    final rect = pillRect(size);
+    // Rounded-rectangle block (not a full capsule); corner opens up a touch
+    // while lifted, clamped so it never exceeds half the block height.
+    final radius = math.min(_restingRadius + 2.0 * t, rect.height / 2);
     final alpha = baseAlpha + (activeAlpha - baseAlpha) * t;
     canvas.clipRSuperellipse(
       RSuperellipse.fromRectAndRadius(
@@ -633,7 +654,7 @@ class NavBarPillPainter extends CustomPainter {
       ),
     );
     canvas.drawRSuperellipse(
-      RSuperellipse.fromRectAndRadius(pillRect(size), Radius.circular(radius)),
+      RSuperellipse.fromRectAndRadius(rect, Radius.circular(radius)),
       Paint()..color = color.withValues(alpha: alpha),
     );
   }

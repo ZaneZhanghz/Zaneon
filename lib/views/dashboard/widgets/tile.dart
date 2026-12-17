@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'connections_count.dart';
+import 'flclash_hero.dart';
 import 'intranet_ip.dart';
 import 'memory_info.dart';
 import 'network_detection.dart';
@@ -144,6 +145,10 @@ class DashboardTileCard extends StatelessWidget {
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
   final List<Widget> actions;
+
+  /// Hero tiles (e.g. the start button) draw their own FlClash-style header
+  /// row inside [child] and hide the standard [InfoHeader].
+  final bool showHeader;
   final Widget child;
 
   const DashboardTileCard({
@@ -157,6 +162,7 @@ class DashboardTileCard extends StatelessWidget {
     this.onPressed,
     this.onLongPress,
     this.actions = const [],
+    this.showHeader = true,
   });
 
   @override
@@ -165,17 +171,20 @@ class DashboardTileCard extends StatelessWidget {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InfoHeader(
-          info: info,
-          actions: actions,
-          padding: baseInfoEdgeInsets.copyWith(bottom: 0),
-        ),
+        if (showHeader)
+          InfoHeader(
+            info: info,
+            actions: actions,
+            padding: baseInfoEdgeInsets.copyWith(bottom: 0),
+          ),
         Expanded(child: child),
       ],
     );
     return SizedBox(
       height: getWidgetHeight(context, size.rows),
       child: CommonCard(
+        // FlClash mobile cards use a much larger corner radius (~34).
+        radius: flClashCardRadius,
         onPressed: onPressed,
         onLongPress: onLongPress,
         child: mark == null
@@ -338,23 +347,23 @@ class DashboardChip extends StatelessWidget {
 
     if (onTap == null) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: primary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
+          color: primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(999),
         ),
         child: content,
       );
     }
 
     return Material(
-      color: primary.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(8),
+      color: primary.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(999),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: content,
         ),
       ),

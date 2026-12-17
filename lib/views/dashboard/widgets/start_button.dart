@@ -12,6 +12,7 @@ import 'package:bett_box/views/profiles/add_profile.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:intl/intl.dart' show Intl;
 
+import 'flclash_hero.dart';
 import 'tile.dart';
 import 'quick_options.dart';
 
@@ -78,7 +79,11 @@ class _StartButtonState extends ConsumerState<StartButton>
     bool isSmartStopped,
   ) {
     final colorScheme = context.colorScheme;
-    final textStyle = context.textTheme.bodyMedium?.toLight.adjustSize(1);
+    // Hero headline: large status / run-time text, FlClash-style.
+    final textStyle = context.textTheme.titleLarge?.copyWith(
+      fontWeight: FontWeight.w600,
+      height: 1.1,
+    );
     if (isSmartStopped) {
       return Text(
         appLocalizations.coreSuspended,
@@ -111,11 +116,136 @@ class _StartButtonState extends ConsumerState<StartButton>
       builder: (_, _, _) => Text(
         _formatRunTime(ref.read(runTimeProvider)),
         maxLines: 1,
-        style: context.textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w600,
+        style: context.textTheme.headlineMedium?.copyWith(
+          fontWeight: FontWeight.w700,
           height: 1,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
+      ),
+    );
+  }
+
+  /// FlClash-style hero: status label + pill and big run-time text on the
+  /// left, large scalloped solid button on the right. Tall tiles stack the
+  /// button under the text instead, since they are only half width.
+  Widget _buildHero(
+    BuildContext context, {
+    required DashboardTileSize size,
+    required bool displayStart,
+    required bool isSmartStopped,
+    required Widget status,
+    required List<Widget> chips,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) {
+    final isTall = size == DashboardTileSize.tall;
+    final isSmall = size == DashboardTileSize.small;
+    final pill = FlClashStatusPill(
+      running: displayStart,
+      label: isSmartStopped
+          ? appLocalizations.coreSuspended
+          : displayStart
+          ? 'Running'
+          : 'Stopped',
+    );
+    final headerRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!isSmall) ...[
+          Icon(
+            context.resolveIcon(Icons.monitor_heart_outlined),
+            size: 16,
+            color: context.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            appLocalizations.status,
+            maxLines: 1,
+            style: context.textTheme.titleSmall?.copyWith(
+              color: context.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        pill,
+      ],
+    );
+    final chipsRow = Wrap(spacing: 6, runSpacing: 6, children: chips);
+    if (isTall) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: headerRow,
+            ),
+            const SizedBox(height: 10),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: status,
+            ),
+            if (chips.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              chipsRow,
+            ],
+            Expanded(
+              child: Center(
+                child: FlClashScallopButton(
+                  icon: icon,
+                  onPressed: onPressed,
+                  dimension: 88,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 16, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: headerRow,
+                      ),
+                    ),
+                    if (!isSmall && chips.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Flexible(child: chipsRow),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: status,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          FlClashScallopButton(
+            icon: icon,
+            onPressed: onPressed,
+            dimension: isSmall ? 54 : 60,
+          ),
+        ],
       ),
     );
   }
@@ -130,8 +260,6 @@ class _StartButtonState extends ConsumerState<StartButton>
         state.isInit && state.hasProfile && !isToggling && !isRestarting;
     final hasNoProfile =
         state.isInit && !state.hasProfile && !isToggling && !isSmartStopped;
-    final colorScheme = context.colorScheme;
-    final isTall = size == DashboardTileSize.tall;
     final chips = isStart && !isSmartStopped ? _buildChips() : const <Widget>[];
     final status = _buildStatus(
       context,
@@ -149,127 +277,22 @@ class _StartButtonState extends ConsumerState<StartButton>
     return DashboardTileCard(
       size: size,
       info: Info(
-        label: isSmartStopped
-            ? appLocalizations.coreSuspended
-            : isRestarting
-            ? appLocalizations.restartCoreTitle
-            : displayStart
-            ? appLocalizations.runTime
-            : appLocalizations.powerSwitch,
+        label: appLocalizations.status,
         iconData: Icons.power_settings_new,
       ),
-      mark: DashboardDecor.icon(context, Icons.power_settings_new, 80),
-      markBottom: !isTall,
-      markAngle: isTall ? -0.08 : 0.1,
+      showHeader: false,
       onPressed: null,
       onLongPress: null,
-      child: isTall
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 12, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Center(
-                      child: AnimatedContainer(
-                        duration: midDuration,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colorScheme.primary.withValues(
-                            alpha: displayStart ? 0.14 : 0.08,
-                          ),
-                        ),
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: onPressed,
-                            child: SizedBox.square(
-                              dimension: 56,
-                              child: Icon(
-                                context.resolveIcon(icon),
-                                size: 30,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    height: 28,
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FittedBox(fit: BoxFit.scaleDown, child: status),
-                    ),
-                  ),
-                  if (chips.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        for (final (index, chip) in chips.indexed) ...[
-                          if (index > 0) const SizedBox(width: 6),
-                          Flexible(child: chip),
-                        ],
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            )
-          : Padding(
-              padding: const EdgeInsets.only(right: 72),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(
-                      customBorder: const _IconCapsuleBorder(),
-                      onTap: onPressed,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 14, 19),
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          widthFactor: 1,
-                          child: AppIcon(
-                            icon,
-                            size: 22,
-                            color: colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Align(
-                        alignment: Alignment.bottomLeft,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 32),
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: status,
-                                ),
-                              ),
-                              for (final chip in chips) ...[
-                                const SizedBox(width: 12),
-                                Flexible(child: chip),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      child: _buildHero(
+        context,
+        size: size,
+        displayStart: displayStart,
+        isSmartStopped: isSmartStopped,
+        status: status,
+        chips: chips,
+        icon: icon,
+        onPressed: onPressed,
+      ),
     );
   }
 
@@ -285,158 +308,37 @@ class _StartButtonState extends ConsumerState<StartButton>
         state.isInit && !state.hasProfile && !isToggling && !isSmartStopped;
     final isStart = ref.watch(runTimeProvider.select((time) => time != null));
     final displayStart = isSmartStopped ? false : (optimisticStart ?? isStart);
+    final onPressed = canPress
+        ? toggleStart
+        : hasNoProfile
+        ? _handleShowAddProfile
+        : null;
 
+    // Native (small) form gets the same FlClash hero treatment as the tile.
     return SizedBox(
       height: getWidgetHeight(context, 1),
       child: CommonCard(
-        info: Info(
-          label: isSmartStopped
-              ? appLocalizations.coreSuspended
-              : isRestarting
-              ? appLocalizations.restartCoreTitle
-              : displayStart
-              ? appLocalizations.runTime
-              : appLocalizations.powerSwitch,
-          iconData: Icons.power_settings_new,
-        ),
-        onPressed: canPress
-            ? toggleStart
-            : hasNoProfile
-            ? _handleShowAddProfile
-            : null,
-        child: Container(
-          padding: baseInfoEdgeInsets.copyWith(top: 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              SizedBox(
-                height: globalState.measure.bodyMediumHeight + 2,
-                child: FadeThroughBox(
-                  child: _buildContent(
-                    context,
-                    ref,
-                    state,
-                    isStart,
-                    isRestarting,
-                    isToggling,
-                    isSmartStopped,
-                  ),
-                ),
-              ),
-            ],
+        radius: flClashCardRadius,
+        onPressed: onPressed,
+        child: _buildHero(
+          context,
+          size: DashboardTileSize.small,
+          displayStart: displayStart,
+          isSmartStopped: isSmartStopped,
+          status: _buildStatus(
+            context,
+            state,
+            isStart,
+            isRestarting,
+            isSmartStopped,
           ),
+          chips: const [],
+          icon: displayStart
+              ? Icons.pause_rounded
+              : Icons.play_arrow_rounded,
+          onPressed: onPressed,
         ),
       ),
-    );
-  }
-
-  Widget _buildContent(
-    BuildContext context,
-    WidgetRef ref,
-    StartButtonSelectorState state,
-    bool isStart,
-    bool isRestarting,
-    bool isDisabled,
-    bool isSmartStopped,
-  ) {
-    if (isSmartStopped) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          Icon(
-            context.resolveIcon(Icons.pause_circle_outline),
-            size: 20,
-            color: context.colorScheme.outline,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Suspended',
-              style: context.textTheme.bodyMedium
-                  ?.copyWith(color: context.colorScheme.outline)
-                  .adjustSize(1),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      );
-    }
-
-    if (!state.isInit || isDisabled || isRestarting) {
-      return Container(
-        padding: const EdgeInsets.all(2),
-        child: Center(
-          child: OverflowBox(
-            maxWidth: 30,
-            maxHeight: 16,
-            child: SpinKitThreeBounce(
-              color: context.colorScheme.primary,
-              size: 16,
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (!state.hasProfile) {
-      return Text(
-        appLocalizations.checkOrAddProfile,
-        style: context.textTheme.bodyMedium?.toLight.adjustSize(1),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-
-    if (!isStart) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          Icon(
-            context.resolveIcon(Icons.play_arrow),
-            size: 16,
-            color: context.colorScheme.primary,
-          ),
-          SizedBox(width: 4),
-          Expanded(
-            child: Text(
-              appLocalizations.serviceReady,
-              style: context.textTheme.bodyMedium?.toLight.adjustSize(1),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.start,
-      children: [
-        Icon(
-          context.resolveIcon(Icons.pause),
-          size: 16,
-          color: context.colorScheme.primary,
-        ),
-        const SizedBox(width: 4),
-        Text('  ', style: context.textTheme.bodyMedium?.toLight.adjustSize(1)),
-        Expanded(
-          child: ValueListenableBuilder<int>(
-            valueListenable: dashboardRefreshManager.tick1s,
-            builder: (_, _, _) {
-              final runTime = ref.read(runTimeProvider);
-              final timeText = _formatRunTime(runTime);
-              return Text(
-                timeText,
-                style: context.textTheme.bodyMedium?.toLight.adjustSize(1),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              );
-            },
-          ),
-        ),
-      ],
     );
   }
 
@@ -462,37 +364,6 @@ class _StartButtonState extends ConsumerState<StartButton>
 
     return '$hourStr:${inMinutes.toString().padLeft(2, '0')}:${inSeconds.toString().padLeft(2, '0')}';
   }
-}
-
-class _IconCapsuleBorder extends ShapeBorder {
-  const _IconCapsuleBorder();
-
-  Path _path(Rect rect) => Path()
-    ..addRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: rect.bottomLeft + const Offset(27, -30),
-          width: 40,
-          height: 28,
-        ),
-        const Radius.circular(14),
-      ),
-    );
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
-
-  @override
-  ShapeBorder scale(double t) => this;
 }
 
 mixin StartToggleMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {

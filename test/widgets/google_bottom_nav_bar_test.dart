@@ -17,9 +17,9 @@ class _FakeThemeSetting extends ThemeSetting {
   ThemeProps build() => const ThemeProps();
 }
 
-const _barY = 758.0;
-const _slotWidth = 91.0;
-const _firstCenterX = 63.5;
+const _barY = 754.0;
+const _slotWidth = 93.5;
+const _firstCenterX = 59.75;
 
 double _slotCenterX(num slot) => _firstCenterX + slot * _slotWidth;
 

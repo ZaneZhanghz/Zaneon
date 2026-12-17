@@ -52,11 +52,16 @@ class ProxyDelayText extends StatelessWidget {
   final String? testUrl;
   final bool enableTest;
 
+  /// True when rendered on the solid-gold selected card: foreground colors
+  /// switch to dark-on-gold variants while the delay tier hue is kept.
+  final bool emphasized;
+
   const ProxyDelayText({
     super.key,
     required this.proxy,
     this.testUrl,
     this.enableTest = true,
+    this.emphasized = false,
   });
 
   bool get _isNonTestableProxy {
@@ -77,6 +82,7 @@ class ProxyDelayText extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final labelSmallHeight = globalState.measure.labelSmallHeight;
+    final colorScheme = context.colorScheme;
     return SizedBox(
       height: labelSmallHeight,
       child: Consumer(
@@ -95,7 +101,9 @@ class ProxyDelayText extends StatelessWidget {
                 child: DelayAnimation(
                   type: delayAnimation,
                   size: labelSmallHeight,
-                  color: context.colorScheme.primary,
+                  color: emphasized
+                      ? colorScheme.onPrimary
+                      : colorScheme.primary,
                 ),
               ),
             );
@@ -111,18 +119,25 @@ class ProxyDelayText extends StatelessWidget {
                 child: Icon(
                   context.resolveIcon(Icons.bolt),
                   size: labelSmallHeight,
-                  color: context.colorScheme.onSurfaceVariant,
+                  color: emphasized
+                      ? colorScheme.onPrimary.withValues(alpha: 0.75)
+                      : colorScheme.onSurfaceVariant,
                 ),
               ),
             );
           }
 
+          final delayColor = utils.getDelayColor(delay);
           final text = Text(
             delay > 0 ? '$delay ms' : 'Timeout',
             style: context.textTheme.labelSmall?.copyWith(
               overflow: TextOverflow.ellipsis,
-              fontWeight: FontWeight.w600,
-              color: utils.getDelayColor(delay),
+              fontWeight: FontWeight.w700,
+              // Keep the green/orange/red tier hue; darken it on the gold
+              // selected card so it stays readable.
+              color: emphasized
+                  ? Color.lerp(delayColor, Colors.black, 0.35)
+                  : delayColor,
             ),
           );
 
@@ -156,11 +171,16 @@ class ProxyCard extends StatelessWidget {
   Widget _buildProxyNameWithIcon(
     WidgetRef ref, {
     required Widget nameWidget,
-    required bool showMark,
+    required int markCount,
   }) {
     Widget wrapPadding(Widget child) {
-      if (showMark) {
-        return Padding(padding: const EdgeInsets.only(right: 28), child: child);
+      if (markCount > 0) {
+        // Reserve room for the top-right mark badge(s) so a long name does
+        // not run underneath them.
+        return Padding(
+          padding: EdgeInsets.only(right: markCount * 34.0),
+          child: child,
+        );
       }
       return child;
     }
@@ -199,7 +219,10 @@ class ProxyCard extends StatelessWidget {
     );
   }
 
-  Widget _buildProxyNameText(BuildContext context) {
+  Widget _buildProxyNameText(
+    BuildContext context, {
+    required bool isSelected,
+  }) {
     final maxLines = type == ProxyCardType.min ? 1 : 2;
     return SizedBox(
       height: measure.bodyMediumHeight * maxLines,
@@ -207,12 +230,24 @@ class ProxyCard extends StatelessWidget {
         proxy.name,
         maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
-        style: context.textTheme.bodyMedium,
+        style: context.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: isSelected ? context.colorScheme.onPrimary : null,
+        ),
       ),
     );
   }
 
-  Widget _buildFooter(BuildContext context, Widget delayText, String typeText) {
+  Widget _buildFooter(
+    BuildContext context,
+    Widget delayText,
+    String typeText, {
+    required bool isSelected,
+  }) {
+    final colorScheme = context.colorScheme;
+    final metaColor = isSelected
+        ? colorScheme.onPrimary.withValues(alpha: 0.75)
+        : null;
     if (type == ProxyCardType.expand) {
       final labelSmallHeight = measure.labelSmallHeight;
       return SizedBox(
@@ -224,7 +259,7 @@ class ProxyCard extends StatelessWidget {
           children: [
             SizedBox(
               height: labelSmallHeight,
-              child: _ProxyDesc(proxy: proxy),
+              child: _ProxyDesc(proxy: proxy, isSelected: isSelected),
             ),
             SizedBox(
               height: labelSmallHeight,
@@ -235,7 +270,7 @@ class ProxyCard extends StatelessWidget {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: _ProxyMetaTag(typeText),
+                      child: _ProxyMetaTag(typeText, isSelected: isSelected),
                     ),
                   ),
                   delayText,
@@ -260,7 +295,7 @@ class ProxyCard extends StatelessWidget {
                 typeText,
                 style: bodySmallStyle?.copyWith(
                   overflow: TextOverflow.ellipsis,
-                  color: bodySmallStyle.color?.opacity80,
+                  color: metaColor ?? bodySmallStyle.color?.opacity80,
                 ),
               ),
             ),
@@ -323,8 +358,6 @@ class ProxyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final delayText = ProxyDelayText(proxy: proxy, testUrl: testUrl);
-    final nameTextWidget = _buildProxyNameText(context);
     return Consumer(
       builder: (context, ref, _) {
         final isSelected = _isSelectedProxy(ref);
@@ -341,47 +374,82 @@ class ProxyCard extends StatelessWidget {
             !isComputedMatch &&
             groupType == GroupType.URLTest &&
             smartOn;
+        final hasStateMark = isComputedMatch || isSmartPick;
+        final delayText = ProxyDelayText(
+          proxy: proxy,
+          testUrl: testUrl,
+          emphasized: isSelected,
+        );
         final footerWidget = _buildFooter(
           context,
           delayText,
           smartOn && proxy.type == GroupType.URLTest.name
               ? appLocalizations.smartGroupType
               : proxy.type,
+          isSelected: isSelected,
         );
         final proxyNameWidget = _buildProxyNameWithIcon(
           ref,
-          nameWidget: nameTextWidget,
-          showMark: isComputedMatch || isSmartPick,
+          nameWidget: _buildProxyNameText(context, isSelected: isSelected),
+          markCount: (isSelected ? 1 : 0) + (hasStateMark ? 1 : 0),
         );
+        final colorScheme = context.colorScheme;
         final card = Stack(
           children: [
-            CommonCard(
-              radius: 24.0,
-              subtle: true,
-              elevated: false,
-              clipBehavior: Clip.none,
-              onPressed: () => _changeProxy(ref),
-              onLongPress: hasActions ? () => _openActions(context, ref) : null,
-              isSelected: isSelected,
-              child: Container(
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [proxyNameWidget, footerWidget],
+            // CommonCard takes no background parameter: its selected fill is
+            // secondaryContainer and its idle fill derives from
+            // surface/surfaceContainerLowest (light) or
+            // surfaceContainerHigh (dark). Scope a scheme override to proxy
+            // cards only so the selected card is solid brand gold and idle
+            // cards sit on surfaceContainerLow, FlClash-style, while keeping
+            // CommonCard's press scale, border and wallpaper translucency.
+            Theme(
+              data: Theme.of(context).copyWith(
+                colorScheme: colorScheme.copyWith(
+                  secondaryContainer: colorScheme.primary,
+                  onSecondaryContainer: colorScheme.onPrimary,
+                  surface: colorScheme.surfaceContainerLow,
+                  surfaceContainerLowest: colorScheme.surfaceContainerLow,
+                  surfaceContainerHigh: colorScheme.surfaceContainerLow,
+                ),
+              ),
+              child: CommonCard(
+                radius: 28.0,
+                subtle: true,
+                elevated: false,
+                clipBehavior: Clip.antiAlias,
+                onPressed: () => _changeProxy(ref),
+                onLongPress: hasActions
+                    ? () => _openActions(context, ref)
+                    : null,
+                isSelected: isSelected,
+                child: Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10,
+                    children: [proxyNameWidget, footerWidget],
+                  ),
                 ),
               ),
             ),
-            if (isComputedMatch || isSmartPick)
-              Positioned(
+            if (isSelected)
+              const Positioned(
                 top: 0,
                 right: 0,
+                child: _ProxyMarkIcon(Icons.check, onSelected: true),
+              ),
+            if (hasStateMark)
+              Positioned(
+                top: 0,
+                right: isSelected ? 36 : 0,
                 child: _ProxyMarkIcon(
                   isComputedMatch
                       ? Icons.lock_outline
                       : Icons.auto_fix_high_outlined,
+                  onSelected: isSelected,
                 ),
               ),
           ],
@@ -399,8 +467,9 @@ class ProxyCard extends StatelessWidget {
 
 class _ProxyDesc extends ConsumerWidget {
   final Proxy proxy;
+  final bool isSelected;
 
-  const _ProxyDesc({required this.proxy});
+  const _ProxyDesc({required this.proxy, this.isSelected = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -412,14 +481,15 @@ class _ProxyDesc extends ConsumerWidget {
       getProxyCardStateProvider(proxy.name).select((s) => s.proxyName),
     );
     if (selectedName.isEmpty) return const SizedBox.shrink();
-    return _ProxyMetaTag(selectedName);
+    return _ProxyMetaTag(selectedName, isSelected: isSelected);
   }
 }
 
 class _ProxyMetaTag extends StatelessWidget {
   final String text;
+  final bool isSelected;
 
-  const _ProxyMetaTag(this.text);
+  const _ProxyMetaTag(this.text, {this.isSelected = false});
 
   @override
   Widget build(BuildContext context) {
@@ -430,8 +500,10 @@ class _ProxyMetaTag extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: context.textTheme.labelSmall?.copyWith(
         height: 1,
-        color: colorScheme.onSurfaceVariant.opacity80,
-        fontWeight: FontWeight.w400,
+        color: isSelected
+            ? colorScheme.onPrimary.withValues(alpha: 0.75)
+            : colorScheme.onSurfaceVariant.opacity80,
+        fontWeight: FontWeight.w500,
       ),
     );
   }
@@ -440,7 +512,11 @@ class _ProxyMetaTag extends StatelessWidget {
 class _ProxyMarkIcon extends StatelessWidget {
   final IconData icon;
 
-  const _ProxyMarkIcon(this.icon);
+  /// On the solid-gold selected card the badge inverts to a dark disc with
+  /// a gold glyph; elsewhere it keeps the secondary-container pairing.
+  final bool onSelected;
+
+  const _ProxyMarkIcon(this.icon, {this.onSelected = false});
 
   @override
   Widget build(BuildContext context) {
@@ -452,12 +528,16 @@ class _ProxyMarkIcon extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: colorScheme.secondaryContainer,
+          color: onSelected
+              ? colorScheme.onPrimary
+              : colorScheme.secondaryContainer,
         ),
         child: Icon(
           context.resolveIcon(icon),
           size: 18,
-          color: colorScheme.onSecondaryContainer,
+          color: onSelected
+              ? colorScheme.primary
+              : colorScheme.onSecondaryContainer,
         ),
       ),
     );

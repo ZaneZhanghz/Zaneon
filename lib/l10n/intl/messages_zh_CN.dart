@@ -625,7 +625,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deleteTip": m15,
     "deleteTunnel": MessageLookupByLibrary.simpleMessage("删除转发"),
     "desc": MessageLookupByLibrary.simpleMessage(
-      "Zaneon 基于强大灵活的 Mihomo 内核深度打造，致力于更好的客户端体验，我们的愿景: Connecting Open Source and AI，Accelerating Innovation",
+      "Zaneon 是一款基于 Bettbox 二次开发的 Mihomo 客户端，重新设计了界面，简洁克制，让代理更顺手。",
     ),
     "destination": MessageLookupByLibrary.simpleMessage("目标地址"),
     "destinationGeoIP": MessageLookupByLibrary.simpleMessage("目标地理定位"),
@@ -1274,7 +1274,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "memoryAlreadyOptimal": MessageLookupByLibrary.simpleMessage("内存已处于最佳状态"),
     "memoryAndRuntime": MessageLookupByLibrary.simpleMessage("内存与运行时"),
     "memoryFreed": m60,
-    "memoryInfo": MessageLookupByLibrary.simpleMessage("内存信息"),
+    "memoryInfo": MessageLookupByLibrary.simpleMessage("内核内存"),
     "memoryInfoDesc": MessageLookupByLibrary.simpleMessage(
       "当前内存信息数值显示为内核运行时的动态堆栈内存占用，非完整 App 内存统计，仅供参考。",
     ),
@@ -1399,7 +1399,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "开启更多的动画触感反馈",
     ),
     "navConnections": MessageLookupByLibrary.simpleMessage("连接"),
-    "navTools": MessageLookupByLibrary.simpleMessage("更多"),
+    "navTools": MessageLookupByLibrary.simpleMessage("设置"),
     "network": MessageLookupByLibrary.simpleMessage("网络"),
     "networkDesc": MessageLookupByLibrary.simpleMessage("修改网络相关设置"),
     "networkDetection": MessageLookupByLibrary.simpleMessage("网络检测"),

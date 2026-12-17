@@ -53,42 +53,59 @@ const defaultAccessControl = AccessControl();
 final defaultThemeProps = ThemeProps(usePhosphorIcons: system.isAndroid);
 
 const List<DashboardWidget> defaultDashboardWidgets = [
+  DashboardWidget.profileInfo,
+  DashboardWidget.networkDetection,
+  DashboardWidget.trafficUsage,
+  DashboardWidget.connectionsCount,
+  DashboardWidget.memoryInfo,
   DashboardWidget.networkSpeed,
   DashboardWidget.systemProxyButton,
   DashboardWidget.tunButton,
   DashboardWidget.outboundMode,
-  DashboardWidget.networkDetection,
   DashboardWidget.intranetIp,
-  DashboardWidget.trafficUsage,
-  DashboardWidget.memoryInfo,
-  DashboardWidget.connectionsCount,
-  DashboardWidget.startButton,
 ];
 
 const List<DashboardWidget> defaultAndroidDashboardWidgets = [
   DashboardWidget.profileInfo,
   DashboardWidget.networkDetection,
+  DashboardWidget.trafficUsage,
   DashboardWidget.connectionsCount,
   DashboardWidget.memoryInfo,
-  DashboardWidget.trafficUsage,
-  DashboardWidget.startButton,
 ];
 
 const Map<String, String> defaultAndroidDashboardSizes = {
   'networkDetection': 'wide',
   'connectionsCount': 'tall',
-  'memoryInfo': 'tall',
+  'memoryInfo': 'small',
   'trafficUsage': 'wide',
-  'startButton': 'wide',
 };
 
 final _dashboardWidgetNames = {
   for (final entry in _$DashboardWidgetEnumMap.entries) entry.value: entry.key,
 };
 
-List<DashboardWidget> _decodeDashboardWidgets(List<dynamic> values) => [
-  for (final value in values) ?_dashboardWidgetNames[value],
-];
+List<DashboardWidget> _decodeDashboardWidgets(List<dynamic> values) {
+  final decoded = [
+    for (final value in values) ?_dashboardWidgetNames[value],
+  ]..removeWhere((item) => item == DashboardWidget.startButton);
+  // Zaneon home order: profile, network, traffic, connections, memory.
+  const order = [
+    DashboardWidget.profileInfo,
+    DashboardWidget.networkDetection,
+    DashboardWidget.trafficUsage,
+    DashboardWidget.connectionsCount,
+    DashboardWidget.memoryInfo,
+  ];
+  final front = [
+    for (final item in order)
+      if (decoded.contains(item)) item,
+  ];
+  final rest = [
+    for (final item in decoded)
+      if (!order.contains(item)) item,
+  ];
+  return [...front, ...rest];
+}
 
 List<DashboardWidget> dashboardWidgetsSafeFromJson(
   List<dynamic>? dashboardWidgets,

@@ -1547,7 +1547,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "더 많은 애니메이션과 햅틱 피드백 활성화",
     ),
     "navConnections": MessageLookupByLibrary.simpleMessage("연결"),
-    "navTools": MessageLookupByLibrary.simpleMessage("도구"),
+    "navTools": MessageLookupByLibrary.simpleMessage("설정"),
     "network": MessageLookupByLibrary.simpleMessage("네트워크"),
     "networkDesc": MessageLookupByLibrary.simpleMessage("네트워크 관련 설정 변경"),
     "networkDetection": MessageLookupByLibrary.simpleMessage("네트워크 진단"),

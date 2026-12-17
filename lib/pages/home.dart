@@ -3,6 +3,7 @@ import 'package:bett_box/enum/enum.dart';
 import 'package:bett_box/models/models.dart';
 import 'package:bett_box/providers/providers.dart';
 import 'package:bett_box/state.dart';
+import 'package:bett_box/views/dashboard/widgets/start_button.dart';
 import 'package:bett_box/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
@@ -94,6 +95,7 @@ class _HomePageState extends State<HomePage> {
                   currentIndex: currentIndex,
                 )
               : GoogleBottomNavBar(
+                  centerAction: const NavStartButton(),
                   navigationItems: navigationItems,
                   selectedIndex: currentIndex,
                   onTabChange: (index) {

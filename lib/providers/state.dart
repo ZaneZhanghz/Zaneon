@@ -1099,20 +1099,10 @@ ColorScheme genColorScheme(
     ),
   );
   if (color == null && (ignoreConfig == true || vm2.a == null)) {
-    if (globalState.corePalette case final palette?) {
-      return DynamicScheme(
-        sourceColorHct: palette.primary.keyColor,
-        variant: Variant.tonalSpot,
-        isDark: brightness == Brightness.dark,
-        primaryPalette: palette.primary,
-        secondaryPalette: palette.secondary,
-        tertiaryPalette: palette.tertiary,
-        neutralPalette: palette.neutral,
-        neutralVariantPalette: palette.neutralVariant,
-      ).toColorScheme().toNeutralSurfaces();
-    }
+    // Zaneon brand lock: never follow the system dynamic palette by
+    // default; the gold seed wins unless the user picks a color manually.
     return ColorScheme.fromSeed(
-      seedColor: globalState.accentColor,
+      seedColor: const Color(defaultPrimaryColor),
       brightness: brightness,
       dynamicSchemeVariant: vm2.b,
     ).toNeutralSurfaces();

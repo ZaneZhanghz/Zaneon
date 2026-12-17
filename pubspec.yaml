@@ -1,7 +1,7 @@
 name: bett_box
 description: A multi-platform proxy client based on Mihomo, simple and easy to use, open-source and ad-free.
 publish_to: 'none'
-version: 0.0.4+4
+version: 0.0.5+5
 environment:
   sdk: '>=3.13.0 <4.0.0'
 
@@ -95,7 +95,6 @@ flutter:
     - assets/data/
     - assets/fonts/
     - assets/images/
-    - assets/images/avatars/
     - assets/scripts/
     - assets/svg/
     - assets/route_svg/

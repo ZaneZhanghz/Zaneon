@@ -262,8 +262,8 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
         ),
       ),
     );
-    final primaryColors = <int?>[null, ...rawPrimaryColors];
-    final isDynamic = primaryColor == null && globalState.corePalette != null;
+    final primaryColors = <int?>[...rawPrimaryColors];
+    final isDynamic = false;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,7 +318,7 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
                                   }
                                 : null,
                             child: ColorSchemeBox(
-                              isSelected: color == primaryColor,
+                              isSelected: color == (primaryColor ?? defaultPrimaryColor),
                               primaryColor: color != null ? Color(color) : null,
                               onPressed: () {
                                 ref

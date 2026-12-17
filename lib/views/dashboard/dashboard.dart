@@ -68,7 +68,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final families = {for (final item in current) item.family};
     return [
       for (final item in DashboardWidget.values)
-        if (item == item.family &&
+        if (item != DashboardWidget.startButton &&
+            item == item.family &&
             !families.contains(item) &&
             item.platforms.contains(SupportPlatform.currentPlatform))
           item,
@@ -389,6 +390,16 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              'Zaneon',
+              style: TextStyle(
+                fontFamily: 'Sacramento',
+                fontSize: 34,
+                height: 1.0,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
             Flexible(
               child: EmojiText(
                 title,

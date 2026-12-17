@@ -1852,7 +1852,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "فعال‌سازی انیمیشن‌ها و بازخورد لمسی بیشتر",
     ),
     "navConnections": MessageLookupByLibrary.simpleMessage("اتصالات"),
-    "navTools": MessageLookupByLibrary.simpleMessage("ابزارها"),
+    "navTools": MessageLookupByLibrary.simpleMessage("تنظیمات"),
     "network": MessageLookupByLibrary.simpleMessage("شبکه"),
     "networkDesc": MessageLookupByLibrary.simpleMessage("تغییر تنظیمات شبکه"),
     "networkDetection": MessageLookupByLibrary.simpleMessage("تست شبکه"),

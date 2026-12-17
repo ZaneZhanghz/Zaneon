@@ -5457,7 +5457,7 @@ class AppLocalizations {
 
   /// `More`
   String get navTools {
-    return Intl.message('More', name: 'navTools', desc: '', args: []);
+    return Intl.message('Settings', name: 'navTools', desc: '', args: []);
   }
 
   /// `Copy Successful`

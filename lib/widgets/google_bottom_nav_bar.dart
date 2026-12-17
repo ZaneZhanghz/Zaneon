@@ -52,12 +52,17 @@ class GoogleBottomNavBar extends ConsumerStatefulWidget {
   final ValueChanged<int> onTabChange;
   final ValueChanged<int>? onTabReselect;
 
+  /// Optional action docked in the center slot (Zaneon start/stop key).
+  /// Only used with exactly four navigation items: 首页/代理/[action]/配置/设置.
+  final Widget? centerAction;
+
   const GoogleBottomNavBar({
     super.key,
     required this.navigationItems,
     required this.selectedIndex,
     required this.onTabChange,
     this.onTabReselect,
+    this.centerAction,
   });
 
   @override
@@ -92,6 +97,30 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
   final ValueNotifier<double> _dragOffset = ValueNotifier(0.0);
 
   static const double _horizontalInset = 12.0;
+  static const double _centerWidth = 76.0;
+  bool _centerTouch = false;
+
+  bool get _hasCenter =>
+      widget.centerAction != null && widget.navigationItems.length == 4;
+
+  double _itemWidth(double total) =>
+      _hasCenter ? (total - _centerWidth) / 4 : total / widget.navigationItems.length;
+
+  bool _isCenterDx(double dx) {
+    if (!_hasCenter || _barWidth <= 0) return false;
+    final start = _itemWidth(_barWidth) * 2;
+    return dx >= start && dx < start + _centerWidth;
+  }
+
+  Rect _slotTrack(Size size, double pos) {
+    final iw = _itemWidth(size.width);
+    double leftOf(int i) => i < 2 ? i * iw : i * iw + _centerWidth;
+    final lo = pos.floor().clamp(0, 3);
+    final hi = pos.ceil().clamp(0, 3);
+    final frac = (pos - lo).clamp(0.0, 1.0);
+    final left = leftOf(lo) + (leftOf(hi) - leftOf(lo)) * frac;
+    return Rect.fromLTWH(left, 0, iw, size.height);
+  }
 
   double? _posTarget;
   int? _jumpFromIndex;
@@ -170,6 +199,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
   double get _slotWidth {
     final count = widget.navigationItems.length;
     if (count == 0) return 0.0;
+    if (_hasCenter) return math.max(0.0, _itemWidth(_barWidth - 2.0));
     return math.max(0.0, _barWidth - 2.0) / count;
   }
 
@@ -187,8 +217,21 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
     final innerWidth = math.max(0.0, _barWidth - (2 * borderWidth));
     final count = widget.navigationItems.length;
     if (innerWidth <= 0 || count == 0) return widget.selectedIndex;
-    final slotWidth = innerWidth / count;
     final localDx = (dx - borderWidth).clamp(0.0, innerWidth - 0.001);
+    if (_hasCenter) {
+      final iw = _itemWidth(innerWidth);
+      final centerStart = iw * 2;
+      if (localDx < centerStart) {
+        return (localDx / iw).floor().clamp(0, 1);
+      }
+      if (localDx >= centerStart + _centerWidth) {
+        return (2 + (localDx - centerStart - _centerWidth) / iw)
+            .floor()
+            .clamp(2, 3);
+      }
+      return widget.selectedIndex;
+    }
+    final slotWidth = innerWidth / count;
     return (localDx / slotWidth).floor().clamp(0, count - 1);
   }
 
@@ -229,6 +272,10 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
           behavior: HitTestBehavior.opaque,
           onPointerDown: (event) {
             if (_activePointerId != null) return;
+            if (_isCenterDx(event.localPosition.dx - _horizontalInset)) {
+              _centerTouch = true;
+              return;
+            }
             _activePointerId = event.pointer;
             _downPosition = event.localPosition;
             _velocityTracker = VelocityTracker.withKind(event.kind)
@@ -296,6 +343,10 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
             }
           },
           onPointerUp: (event) {
+            if (_centerTouch) {
+              _centerTouch = false;
+              return;
+            }
             if (_activePointerId != event.pointer) return;
             _activePointerId = null;
             _pressedIndex.value = null;
@@ -420,6 +471,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                       count: count,
                                       slot: navBarSlotResistance,
                                       color: primaryColor,
+                                      track: _hasCenter ? _slotTrack : null,
                                       // Solid filled selection block, FlClash
                                       // dock style; slight translucency only
                                       // while lifted during a drag.
@@ -458,8 +510,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                       ? math.max(jumpFrom, jumpTo)
                                       : -1;
 
-                                  return Row(
-                                    children: List.generate(count, (index) {
+                                  final navChildren = List.generate(count, (index) {
                                       final item =
                                           widget.navigationItems[index];
                                       final isPressed = index == pressedIdx;
@@ -574,7 +625,23 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                           ),
                                         ),
                                       );
-                                    }),
+                                    });
+                                  if (!_hasCenter) {
+                                    return Row(children: navChildren);
+                                  }
+                                  return Row(
+                                    children: [
+                                      navChildren[0],
+                                      navChildren[1],
+                                      SizedBox(
+                                        width: _centerWidth,
+                                        child: Center(
+                                          child: widget.centerAction,
+                                        ),
+                                      ),
+                                      navChildren[2],
+                                      navChildren[3],
+                                    ],
                                   );
                                 },
                               ),

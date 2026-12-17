@@ -1910,7 +1910,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Больше анимаций и тактильной отдачи",
     ),
     "navConnections": MessageLookupByLibrary.simpleMessage("Соединения"),
-    "navTools": MessageLookupByLibrary.simpleMessage("Еще"),
+    "navTools": MessageLookupByLibrary.simpleMessage("Настройки"),
     "network": MessageLookupByLibrary.simpleMessage("Сеть"),
     "networkDesc": MessageLookupByLibrary.simpleMessage("Настройки сети"),
     "networkDetection": MessageLookupByLibrary.simpleMessage("IP сети"),

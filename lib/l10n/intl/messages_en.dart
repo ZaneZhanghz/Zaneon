@@ -798,7 +798,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "deleteTip": m15,
     "deleteTunnel": MessageLookupByLibrary.simpleMessage("Delete Forwarding"),
     "desc": MessageLookupByLibrary.simpleMessage(
-      "Zaneon is deeply crafted on the powerful and flexible Mihomo kernel, dedicated to a superior client experience. Our vision: Connecting Open Source and AI, Accelerating Innovation",
+      "Zaneon is a Mihomo client forked from Bettbox, with a redesigned, clean and restrained interface that makes proxying smoother.",
     ),
     "destination": MessageLookupByLibrary.simpleMessage("Destination"),
     "destinationGeoIP": MessageLookupByLibrary.simpleMessage(
@@ -1838,7 +1838,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Enable more animations and haptic feedback",
     ),
     "navConnections": MessageLookupByLibrary.simpleMessage("Connections"),
-    "navTools": MessageLookupByLibrary.simpleMessage("More"),
+    "navTools": MessageLookupByLibrary.simpleMessage("Settings"),
     "network": MessageLookupByLibrary.simpleMessage("Network"),
     "networkDesc": MessageLookupByLibrary.simpleMessage(
       "Modify network-related settings",

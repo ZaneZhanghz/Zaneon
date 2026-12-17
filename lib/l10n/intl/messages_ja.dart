@@ -1547,7 +1547,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "より多くのアニメーションと触覚フィードバックを有効化",
     ),
     "navConnections": MessageLookupByLibrary.simpleMessage("セッション"),
-    "navTools": MessageLookupByLibrary.simpleMessage("ツール"),
+    "navTools": MessageLookupByLibrary.simpleMessage("設定"),
     "network": MessageLookupByLibrary.simpleMessage("ネットワーク"),
     "networkDesc": MessageLookupByLibrary.simpleMessage("ネットワーク関連設定を変更"),
     "networkDetection": MessageLookupByLibrary.simpleMessage("ネットワーク検出"),

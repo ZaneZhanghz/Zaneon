@@ -389,3 +389,119 @@ mixin StartToggleMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     }
   }
 }
+
+/// Center start/stop action for the bottom navigation dock (Zaneon).
+/// Running: solid gold with glow + pause icon + 停止 label.
+/// Stopped: muted grey + play icon + 启动 label.
+class NavStartButton extends ConsumerStatefulWidget {
+  const NavStartButton({super.key});
+
+  @override
+  ConsumerState<NavStartButton> createState() => _NavStartButtonState();
+}
+
+class _NavStartButtonState extends ConsumerState<NavStartButton>
+    with StartToggleMixin {
+  void _handleShowAddProfile() {
+    showExtend(
+      context,
+      builder: (_, type) {
+        return AdaptiveSheetScaffold(
+          type: type,
+          body: AddProfileView(context: context),
+          title: appLocalizations.add,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(startButtonSelectorStateProvider);
+    final isSmartStopped = ref.watch(isSmartStoppedProvider);
+    final isRestarting = ref.watch(isRestartingCoreProvider);
+    final isStart = ref.watch(runTimeProvider.select((time) => time != null));
+    final displayStart = isSmartStopped ? false : (optimisticStart ?? isStart);
+    final canPress =
+        state.isInit && state.hasProfile && !isToggling && !isRestarting;
+    final hasNoProfile =
+        state.isInit && !state.hasProfile && !isToggling && !isSmartStopped;
+    final onPressed = canPress
+        ? toggleStart
+        : hasNoProfile
+        ? _handleShowAddProfile
+        : null;
+    final colorScheme = context.colorScheme;
+    final gold = const Color(defaultPrimaryColor);
+    final busy = isToggling || isRestarting || !state.isInit;
+    return Semantics(
+      button: true,
+      label: displayStart ? '停止' : '启动',
+      child: GestureDetector(
+        onTap: onPressed,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: displayStart
+                    ? gold
+                    : colorScheme.surfaceContainerHighest,
+                border: Border.all(
+                  color: displayStart
+                      ? gold
+                      : colorScheme.outlineVariant.withValues(alpha: 0.7),
+                  width: 1,
+                ),
+                boxShadow: displayStart
+                    ? [
+                        BoxShadow(
+                          color: gold.withValues(alpha: 0.55),
+                          blurRadius: 18,
+                          spreadRadius: 1,
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: busy
+                  ? Padding(
+                      padding: const EdgeInsets.all(15),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: displayStart
+                            ? Colors.black
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  : Icon(
+                      displayStart
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      size: 28,
+                      color: displayStart
+                          ? Colors.black
+                          : colorScheme.onSurfaceVariant,
+                    ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              displayStart ? '停止' : '启动',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: displayStart
+                    ? gold
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

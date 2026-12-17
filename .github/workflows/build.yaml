@@ -82,7 +82,7 @@ jobs:
             compatible: true
             standard: true
           - platform: macos
-            os: macos-14
+            os: macos-15
             arch: arm64
           - platform: macos
             os: macos-14

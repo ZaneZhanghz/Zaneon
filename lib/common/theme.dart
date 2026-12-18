@@ -2,7 +2,7 @@ import 'package:bett_box/common/common.dart';
 import 'package:bett_box/state.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _defaultFabShape = RoundedRectangleBorder(
+const _defaultFabShape = RoundedSuperellipseBorder(
   borderRadius: BorderRadius.all(Radius.circular(20)),
 );
 

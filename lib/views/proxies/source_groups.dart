@@ -16,8 +16,13 @@ import 'common.dart';
 /// 1. Bundle (aggregated) profiles: the core merge renames every member
 ///    node to `[ <prefix> ] - <original>` (core/profile_merge.go
 ///    prefixProxyName), where prefix is BundleMember.prefix or, when unset,
-///    bundlePrefixOf(member label). Matching that exact bracket form
-///    against the current bundle's members is therefore authoritative.
+///    bundlePrefixOf(member label). Matching that bracket form against the
+///    current bundle's members is therefore authoritative. The bracket is
+///    not required at position 0: the built-in managed script normalizes
+///    node names and prepends a region flag (`🇭🇰 [ <prefix> ] - ...`),
+///    which used to break attribution and flatten managed profiles to a
+///    single level (fixed v0.0.7). Section titles show the member's
+///    explicit prefix label when set, otherwise the subscription name.
 ///    Members sharing one prefix are merged into a single section because
 ///    their nodes are indistinguishable by name; members with an empty
 ///    prefix cannot be told apart either, so their nodes land in the
@@ -36,7 +41,7 @@ class ProxySourceSection {
   final List<Proxy> proxies;
   final bool isGroupSection;
 
-  const ProxySourceSection({
+  ProxySourceSection({
     required this.key,
     required this.title,
     this.subtitle,
@@ -44,8 +49,10 @@ class ProxySourceSection {
     this.isGroupSection = false,
   });
 
+  late final Set<String> _names = {for (final proxy in proxies) proxy.name};
+
   bool contains(String proxyName) =>
-      proxyName.isNotEmpty && proxies.any((proxy) => proxy.name == proxyName);
+      proxyName.isNotEmpty && _names.contains(proxyName);
 }
 
 const _groupTypes = {'Selector', 'URLTest', 'Fallback', 'LoadBalance'};
@@ -59,12 +66,61 @@ const _builtinTypes = {
   'Dns',
 };
 
-final _bracketPrefixPattern = RegExp(r'^\[ (.+?) \] - ');
+final _bracketPrefixPattern = RegExp(r'\[ (.+?) \] - ');
+
+/// True when [name] carries the `[ <prefix> ] - ` source bracket at the
+/// start or right after a prepended region flag / short decoration.
+bool _hasSourceBracket(String name, String prefix) {
+  final index = name.indexOf('[ $prefix ] - ');
+  return index == 0 || (index > 0 && index <= 8);
+}
 
 bool _isGroupLike(Proxy proxy, Set<String> groupNames) {
   return groupNames.contains(proxy.name) ||
       _groupTypes.contains(proxy.type) ||
       _builtinTypes.contains(proxy.type);
+}
+
+/// Memoized sections (v0.0.7): grouping is a topology snapshot, rebuilt
+/// only when the proxy list identity or the profile/bundle fingerprint
+/// changes. Delay and selection updates reuse the same list, so they
+/// never trigger regrouping; repeated calls within one build (header,
+/// rows, height) compute once.
+final Map<String, List<ProxySourceSection>> _sectionsCache = {};
+final Expando<Map<String, ProxySourceSection>> _sectionIndexByName =
+    Expando('proxySourceSectionIndex');
+
+String _sectionsCacheKey(
+  List<Proxy> proxies,
+  Profile? currentProfile,
+  List<Profile> profiles,
+  Set<String> groupNames,
+) {
+  final bundle = currentProfile?.bundle;
+  final members = bundle == null
+      ? ''
+      : bundle.members.map((m) => '${m.id}:${m.prefix}').join(',');
+  final labels = profiles.map((p) => '${p.id}:${p.label}').join('|');
+  return '${identityHashCode(proxies)}:${proxies.length}'
+      ':${currentProfile?.id}:${currentProfile?.lastUpdateDate}'
+      ':$members:$labels:${groupNames.length}';
+}
+
+/// O(1) selected-source lookup for collapsed group headers.
+String? proxySourceTitleOf(
+  List<ProxySourceSection> sections,
+  String proxyName,
+) {
+  if (sections.length <= 1 || proxyName.isEmpty) return null;
+  var index = _sectionIndexByName[sections];
+  if (index == null) {
+    index = {
+      for (final section in sections)
+        for (final proxy in section.proxies) proxy.name: section,
+    };
+    _sectionIndexByName[sections] = index;
+  }
+  return index[proxyName]?.title;
 }
 
 List<ProxySourceSection> buildProxySourceSections({
@@ -74,6 +130,34 @@ List<ProxySourceSection> buildProxySourceSections({
   required Set<String> groupNames,
 }) {
   if (proxies.isEmpty) return const [];
+  final cacheKey = _sectionsCacheKey(
+    proxies,
+    currentProfile,
+    profiles,
+    groupNames,
+  );
+  final cached = _sectionsCache.remove(cacheKey);
+  if (cached != null) {
+    _sectionsCache[cacheKey] = cached;
+    return cached;
+  }
+  final sections = _buildProxySourceSections(
+    proxies: proxies,
+    currentProfile: currentProfile,
+    profiles: profiles,
+    groupNames: groupNames,
+  );
+  if (_sectionsCache.length >= 64) _sectionsCache.clear();
+  _sectionsCache[cacheKey] = sections;
+  return sections;
+}
+
+List<ProxySourceSection> _buildProxySourceSections({
+  required List<Proxy> proxies,
+  required Profile? currentProfile,
+  required List<Profile> profiles,
+  required Set<String> groupNames,
+}) {
   final groupLike = <Proxy>[];
   final nodes = <Proxy>[];
   for (final proxy in proxies) {
@@ -111,7 +195,9 @@ List<ProxySourceSection> _bundleSections(
   ProfileBundle bundle,
   List<Profile> profiles,
 ) {
-  // prefix -> member labels, in bundle order. Same prefix merges.
+  // prefix -> member titles, in bundle order. Same prefix merges.
+  // Title: the explicit prefix label when the user set one, otherwise
+  // the subscription (profile) name.
   final labelsByPrefix = <String, List<String>>{};
   final emptyPrefixLabels = <String>[];
   for (final member in bundle.members) {
@@ -120,7 +206,8 @@ List<ProxySourceSection> _bundleSections(
     // the prefix the core merge actually wrote into node names.
     final prefix =
         member.prefix ?? bundlePrefixOf(profile?.label ?? member.id);
-    final label = profile?.label ?? (prefix.isEmpty ? member.id : prefix);
+    final label =
+        member.prefix ?? profile?.label ?? (prefix.isEmpty ? member.id : prefix);
     if (prefix.isEmpty) {
       if (!emptyPrefixLabels.contains(label)) emptyPrefixLabels.add(label);
       continue;
@@ -140,7 +227,7 @@ List<ProxySourceSection> _bundleSections(
   for (final node in nodes) {
     String? matched;
     for (final prefix in prefixes) {
-      if (node.name.startsWith('[ $prefix ] - ')) {
+      if (_hasSourceBracket(node.name, prefix)) {
         matched = prefix;
         break;
       }
@@ -182,7 +269,10 @@ List<ProxySourceSection> _bracketSections(
   final byPrefix = <String, List<Proxy>>{};
   final unmatched = <Proxy>[];
   for (final node in nodes) {
-    final prefix = _bracketPrefixPattern.firstMatch(node.name)?.group(1);
+    final match = _bracketPrefixPattern.firstMatch(node.name);
+    final prefix = (match != null && match.start <= 8)
+        ? match.group(1)
+        : null;
     if (prefix == null || prefix.isEmpty) {
       unmatched.add(node);
     } else {

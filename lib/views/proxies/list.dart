@@ -597,15 +597,9 @@ class _GroupHeader extends ConsumerWidget {
           ? const <String>{}
           : groupNamesKey.split('\u0000').toSet(),
     );
-    String? sourceTitle;
-    if (sections.length > 1) {
-      for (final section in sections) {
-        if (section.contains(selectedProxyName)) {
-          sourceTitle = section.title;
-          break;
-        }
-      }
-    }
+    // O(1) via the memoized section index; collapsed headers never
+    // regroup or scan every node.
+    final sourceTitle = proxySourceTitleOf(sections, selectedProxyName);
     final isSmart =
         group.type == GroupType.URLTest &&
         ref.watch(

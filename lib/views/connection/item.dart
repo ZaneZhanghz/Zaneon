@@ -73,7 +73,7 @@ class TrackerInfoItem extends ConsumerWidget {
         ),
         chipTheme: baseTheme.chipTheme.copyWith(
           side: BorderSide.none,
-          shape: const RoundedRectangleBorder(
+          shape: const RoundedSuperellipseBorder(
             borderRadius: BorderRadius.all(Radius.circular(8)),
           ),
         ),
@@ -86,7 +86,7 @@ class TrackerInfoItem extends ConsumerWidget {
       ),
       chipTheme: baseTheme.chipTheme.copyWith(
         side: BorderSide.none,
-        shape: const RoundedRectangleBorder(
+        shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
       ),

@@ -135,12 +135,11 @@ extension ColorSchemeExtension on ColorScheme {
       ? surfaceContainerHigh
       : Color.lerp(surface, surfaceContainerLowest, 0.5) ?? surface;
 
-  /// Zaneon neutral-surface pass.
+  /// Zaneon neutral-surface pass (HCT static ramp, v0.0.7).
   ///
   /// A gold seed makes [ColorScheme.fromSeed] tint every grey warm, so the
   /// whole UI reads yellow-brown. This replaces all surface / container /
-  /// outline / on-surface roles with a fixed neutral black-grey ramp (dark:
-  /// near-black page, #151518-class cards; light: neutral grey-white) and
+  /// outline / on-surface roles with a fixed HCT neutral ramp and
   /// keeps the seed color only where it belongs: [primary] itself, a light
   /// wash of it in [primaryContainer] for selection, and the tertiary
   /// accent used by charts/info. Secondary roles go neutral grey, and the
@@ -150,49 +149,35 @@ extension ColorSchemeExtension on ColorScheme {
   /// primary wash follows their color.
   ColorScheme toNeutralSurfaces() {
     final dark = brightness == Brightness.dark;
-    final surface = dark ? const Color(0xFF0B0B0D) : const Color(0xFFF7F7F8);
-    final surfaceContainer = dark
-        ? const Color(0xFF151518)
-        : const Color(0xFFEBEBEE);
-    final surfaceContainerHigh = dark
-        ? const Color(0xFF1D1D21)
-        : const Color(0xFFE3E3E7);
-    final onSurface = dark
-        ? const Color(0xFFE9E9EC)
-        : const Color(0xFF1B1B1F);
-    final onSurfaceVariant = dark
-        ? const Color(0xFFACACB3)
-        : const Color(0xFF5C5C63);
+    // HCT neutral tonal ramp (prism_ui monochrome-style surface
+    // generation, reimplemented on material_color_utilities): a fixed
+    // near-zero-chroma palette evaluated once at theme build, so gold
+    // never tints the greys and nothing is computed per frame. Hue is
+    // a cool 255 at chroma 3, which reads as clean black-grey next to
+    // the gold primary instead of warm brown-grey.
+    final neutral = TonalPalette.of(255, 3);
+    Color tone(int t) => Color(neutral.get(t));
+    final surface = dark ? tone(4) : tone(98);
+    final surfaceContainer = dark ? tone(9) : tone(94);
+    final surfaceContainerHigh = dark ? tone(12) : tone(92);
+    final onSurface = dark ? tone(90) : tone(10);
+    final onSurfaceVariant = dark ? tone(70) : tone(40);
     final tertiaryAccent = _capChroma(tertiary, 40);
     return copyWith(
       surface: surface,
-      surfaceDim: dark ? const Color(0xFF08080A) : const Color(0xFFE3E3E7),
-      surfaceBright: dark
-          ? const Color(0xFF2E2E34)
-          : const Color(0xFFFFFFFF),
-      surfaceContainerLowest: dark
-          ? const Color(0xFF060607)
-          : const Color(0xFFFFFFFF),
-      surfaceContainerLow: dark
-          ? const Color(0xFF101013)
-          : const Color(0xFFF1F1F3),
+      surfaceDim: dark ? tone(3) : tone(87),
+      surfaceBright: dark ? tone(20) : tone(98),
+      surfaceContainerLowest: dark ? tone(2) : tone(100),
+      surfaceContainerLow: dark ? tone(6) : tone(96),
       surfaceContainer: surfaceContainer,
       surfaceContainerHigh: surfaceContainerHigh,
-      surfaceContainerHighest: dark
-          ? const Color(0xFF28282E)
-          : const Color(0xFFDBDBE0),
+      surfaceContainerHighest: dark ? tone(17) : tone(90),
       onSurface: onSurface,
       onSurfaceVariant: onSurfaceVariant,
-      outline: dark ? const Color(0xFF707078) : const Color(0xFF8B8B93),
-      outlineVariant: dark
-          ? const Color(0xFF303036)
-          : const Color(0xFFD7D7DC),
-      inverseSurface: dark
-          ? const Color(0xFFE9E9EC)
-          : const Color(0xFF2B2B30),
-      onInverseSurface: dark
-          ? const Color(0xFF1B1B1F)
-          : const Color(0xFFF1F1F3),
+      outline: dark ? tone(50) : tone(55),
+      outlineVariant: dark ? tone(22) : tone(85),
+      inverseSurface: dark ? tone(90) : tone(20),
+      onInverseSurface: dark ? tone(10) : tone(95),
       inversePrimary: _capChroma(inversePrimary, 48),
       shadow: Colors.black,
       scrim: Colors.black,
@@ -208,10 +193,8 @@ extension ColorSchemeExtension on ColorScheme {
       )!,
       onPrimaryContainer: primary,
       secondary: onSurfaceVariant,
-      onSecondary: dark ? const Color(0xFF1B1B1F) : Colors.white,
-      secondaryContainer: dark
-          ? const Color(0xFF26262C)
-          : const Color(0xFFE3E3E7),
+      onSecondary: dark ? tone(10) : Colors.white,
+      secondaryContainer: dark ? tone(15) : tone(92),
       onSecondaryContainer: onSurface,
       tertiary: tertiaryAccent,
       tertiaryContainer: Color.lerp(

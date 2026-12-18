@@ -66,7 +66,7 @@ class SegmentButton extends StatelessWidget {
     Widget buildButton(double currentHeight) {
       final full = Radius.circular(currentHeight / 2);
       const inner = Radius.circular(8);
-      final shape = RoundedRectangleBorder(
+      final shape = RoundedSuperellipseBorder(
         borderRadius: BorderRadius.horizontal(
           left: selected || first ? full : inner,
           right: selected || last ? full : inner,

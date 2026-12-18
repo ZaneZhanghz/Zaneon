@@ -22,8 +22,53 @@ class _ProfileNodesResult {
 final Set<String> _profileTreeExpandedCards = {};
 final Set<String> _profileTreeExpandedMembers = {};
 
+/// Weighted LRU for parsed node trees (v0.0.7): cost is the node count,
+/// so one huge aggregated profile cannot pin the whole budget and many
+/// small ones cannot accumulate without bound. Keyed by profile id; the
+/// stamp (subscription revision proxy: lastUpdateDate + file/provider
+/// mtimes) decides validity, so an unchanged subscription is never
+/// re-exported or re-decoded.
+const _profileNodesCacheMaxCost = 4000;
+const _profileNodesCacheMaxEntries = 12;
 final Map<String, ({String stamp, _ProfileNodesResult result})>
 _profileNodesCache = {};
+int _profileNodesCacheCost = 0;
+int _profileNodesCacheHits = 0;
+int _profileNodesCacheMisses = 0;
+int _profileNodesCacheEvictions = 0;
+
+/// Debug metrics for the node-tree cache (hits/misses/evictions/cost).
+({int hits, int misses, int evictions, int cost, int entries})
+get profileNodesCacheMetrics => (
+  hits: _profileNodesCacheHits,
+  misses: _profileNodesCacheMisses,
+  evictions: _profileNodesCacheEvictions,
+  cost: _profileNodesCacheCost,
+  entries: _profileNodesCache.length,
+);
+
+void _cacheProfileNodes(
+  String id,
+  String stamp,
+  _ProfileNodesResult result,
+) {
+  final cost = result.nodes.length;
+  final old = _profileNodesCache.remove(id);
+  if (old != null) _profileNodesCacheCost -= old.result.nodes.length;
+  // A single tree larger than the whole budget is not cached; the caller
+  // still holds the result for this expansion.
+  if (cost > _profileNodesCacheMaxCost) return;
+  _profileNodesCache[id] = (stamp: stamp, result: result);
+  _profileNodesCacheCost += cost;
+  while (_profileNodesCache.length > _profileNodesCacheMaxEntries ||
+      _profileNodesCacheCost > _profileNodesCacheMaxCost) {
+    final eldest = _profileNodesCache.keys.first;
+    if (eldest == id) break;
+    final evicted = _profileNodesCache.remove(eldest)!;
+    _profileNodesCacheCost -= evicted.result.nodes.length;
+    _profileNodesCacheEvictions++;
+  }
+}
 final Map<String, Future<_ProfileNodesResult>> _profileNodesInFlight = {};
 
 List<_ProfileNodeEntry> _parseProfileNodes(String text) {
@@ -77,8 +122,13 @@ Future<_ProfileNodesResult> _loadProfileNodes(Profile profile) async {
   }
   final cached = _profileNodesCache[profile.id];
   if (stamp.isNotEmpty && cached != null && cached.stamp == stamp) {
+    _profileNodesCacheHits++;
+    // Refresh LRU order.
+    _profileNodesCache.remove(profile.id);
+    _profileNodesCache[profile.id] = cached;
     return cached.result;
   }
+  _profileNodesCacheMisses++;
   final key = '${profile.id}:$stamp';
   final inFlight = _profileNodesInFlight[key];
   if (inFlight != null) return inFlight;
@@ -104,7 +154,7 @@ Future<_ProfileNodesResult> _exportProfileNodes(
     final nodes = await Isolate.run(() => _parseProfileNodes(text));
     final result = _ProfileNodesResult(nodes);
     if (stamp.isNotEmpty) {
-      _profileNodesCache[profile.id] = (stamp: stamp, result: result);
+      _cacheProfileNodes(profile.id, stamp, result);
     }
     return result;
   } catch (_) {
@@ -146,6 +196,21 @@ class _TreeExpandSectionState extends State<_TreeExpandSection>
     reverseCurve: Curves.easeInCubic,
   );
   late bool _everExpanded = widget.expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    // Unload the subtree once the collapse animation finishes so folded
+    // cards release their lists instead of staying alive all session.
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed &&
+          !widget.expanded &&
+          _everExpanded &&
+          mounted) {
+        setState(() => _everExpanded = false);
+      }
+    });
+  }
 
   @override
   void didUpdateWidget(_TreeExpandSection oldWidget) {
@@ -246,7 +311,14 @@ class _ProfileNodeTreeState extends State<_ProfileNodeTree> {
   }
 
   void _loadTargets({bool retryFailed = false}) {
+    // Lazy members (v0.0.7): expanding a bundle card must not export and
+    // parse every member just to show node counts. Only the profile
+    // itself (non-bundle) and members the user actually expanded load;
+    // counts appear once a member has been opened (then served from the
+    // revision-keyed cache with zero parsing while unchanged).
+    final isBundle = widget.profile.bundle != null;
     for (final target in _targets) {
+      if (isBundle && !_expandedMembers.contains(target.id)) continue;
       final result = _results[target.id];
       if (result != null &&
           _targetDates[target.id] == target.lastUpdateDate &&
@@ -281,6 +353,9 @@ class _ProfileNodeTreeState extends State<_ProfileNodeTree> {
         _profileTreeExpandedMembers.add(_memberKey(memberId));
       }
     });
+    if (_expandedMembers.contains(memberId)) {
+      _loadTargets();
+    }
   }
 
   Widget _buildMessage(
@@ -374,7 +449,11 @@ class _ProfileNodeTreeState extends State<_ProfileNodeTree> {
   Widget _buildMemberCount(BuildContext context, Profile target) {
     final result = _results[target.id];
     if (result == null) {
-      return Text('…', style: context.textTheme.labelSmall?.toLight);
+      // Not parsed yet (lazy): expanding the member loads it.
+      return Text(
+        appLocalizations.bundleExpand,
+        style: context.textTheme.labelSmall?.toLight,
+      );
     }
     if (result.failed) {
       return Text(

@@ -420,6 +420,14 @@ function normalizeProxyName(name, matchedRegions) {
   const nameWithoutFlag = (flag ? name.replace(flag, '') : name).replace(/\s+/g, ' ').trim();
   const regionFlag = flag || matchedRegions.find((region) => region.flag)?.flag;
   if (!regionFlag) return nameWithoutFlag;
+  // Keep the bundle source bracket `[ <prefix> ] - ` at the very front so
+  // source attribution (proxy page second level) stays exact; the region
+  // flag goes right after it instead of before it.
+  const bracket = nameWithoutFlag.match(/^\[ .+? \] - /)?.[0];
+  if (bracket) {
+    const rest = nameWithoutFlag.slice(bracket.length).trim();
+    return rest ? `${bracket}${regionFlag} ${rest}` : `${bracket}${regionFlag}`;
+  }
   return nameWithoutFlag ? `${regionFlag} ${nameWithoutFlag}` : regionFlag;
 }
 

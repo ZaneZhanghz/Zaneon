@@ -129,7 +129,7 @@ class ApplicationState extends ConsumerState<Application>
       inputDecorationTheme: _inputDecorationTheme(colorScheme),
       switchTheme: _switchTheme(colorScheme),
       chipTheme: ChipThemeData(
-        shape: const RoundedRectangleBorder(
+        shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.all(Radius.circular(16)),
         ),
         side: BorderSide(

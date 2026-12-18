@@ -48,6 +48,13 @@ class AboutView extends StatelessWidget {
             globalState.openUrl('https://github.com/appshubcc/Bettbox'),
       ),
       _LinkTile(
+        prefix: 'UI inspired by',
+        title: 'prism_ui',
+        icon: Icons.palette,
+        onTap: () =>
+            globalState.openUrl('https://github.com/chen08209/prism_ui'),
+      ),
+      _LinkTile(
         prefix: 'Powered by',
         title: 'Mihomo',
         icon: Icons.memory,

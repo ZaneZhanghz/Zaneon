@@ -496,9 +496,6 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
 
   List<ProxySourceRow> _rowsOf(List<Proxy> sortedProxies) {
     final sections = _sectionsOf(sortedProxies);
-    final selectedName = ref
-        .read(getSelectedProxyNameProvider(widget.group.name))
-        .getSafeValue('');
     final searching = ref.read(queryProvider).isNotEmpty;
     // Cards keep the slightly taller tab extent; 12 is the grid gap.
     final itemExtent = getItemHeight(widget.cardType) + 4;
@@ -511,7 +508,6 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
         groupName: widget.group.name,
         section: section,
         sections: sections,
-        selectedName: selectedName,
         searching: searching,
       ),
     );

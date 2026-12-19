@@ -198,7 +198,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
 
   Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
     return ListItem.next(
-      leading: navigationItem.icon,
+      leading: _SettingsIconTile(child: navigationItem.icon),
       title: Text(Intl.message(navigationItem.label.name)),
       subtitle: navigationItem.description != null
           ? Text(Intl.message(navigationItem.description!))
@@ -216,7 +216,14 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     String? title,
     required List<Widget> items,
   }) {
-    return SectionContainer(title: title, items: items);
+    // Zaneon settings identity: gold group titles over the existing
+    // section cards. Static styling only (no blur/animation), so the
+    // page stays as light as the Bettbox original.
+    return SectionContainer(
+      title: title,
+      items: items,
+      titleColor: context.colorScheme.primary,
+    );
   }
 
   String _query = '';
@@ -303,7 +310,9 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           items: entry.value
               .map(
                 (item) => ListItem(
-                  leading: item.leading,
+                  leading: item.leading == null
+                      ? null
+                      : _SettingsIconTile(child: item.leading!),
                   title: Text(item.title),
                   subtitle: item.subtitle != null ? Text(item.subtitle!) : null,
                   disableSplash: true,
@@ -337,6 +346,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         : _buildSearchResults(searchItems);
 
     final items = [
+      const _SettingsBrandHeader(),
       Consumer(
         builder: (_, ref, _) {
           final state = ref.watch(moreToolsSelectorStateProvider);
@@ -354,30 +364,44 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           );
         },
       ),
+      // Grouped cards (v0.0.8-pre): appearance / network / profile /
+      // about, reusing existing l10n words as group titles. Every entry
+      // below is the same item widget as before, only regrouped; the
+      // network group renders nothing on platforms with neither item
+      // (SectionContainer collapses empty item lists).
       _buildModernSection(
         context,
-        title: appLocalizations.settings,
+        title: appLocalizations.theme,
+        items: [_LocaleItem(), _ThemeItem()],
+      ),
+      _buildModernSection(
+        context,
+        title: appLocalizations.network,
         items: [
-          _LocaleItem(),
-          _ThemeItem(),
-          _BackupItem(),
-          if (system.isDesktop) _HotkeyItem(),
           if (system.isWindows) _LoopbackItem(),
           if (system.isAndroid) _AccessItem(),
+        ],
+      ),
+      _buildModernSection(
+        context,
+        title: appLocalizations.profiles,
+        items: [
           _ConfigItem(),
           _OtherSettingItem(),
+          _BackupItem(),
+          if (system.isDesktop) _HotkeyItem(),
           _SettingItem(),
         ],
       ),
       _buildModernSection(
         context,
-        title: appLocalizations.other,
+        title: appLocalizations.about,
         items: [_DisclaimerItem(), if (vm2.b) _DeveloperItem(), _InfoItem()],
       ),
     ];
 
     return CommonScaffold(
-      title: isMobileView ? appLocalizations.tools : appLocalizations.settings,
+      title: appLocalizations.settings,
       searchState: AppBarSearchState(onSearch: _onSearchChanged),
       actions: [
         if (logsItem != null)
@@ -457,7 +481,9 @@ class _LocaleItem extends ConsumerWidget implements HasLeadingWidget {
     final currentLocale =
         utils.getLocaleForString(locale) ?? utils.getSystemLocale();
     return ListItem<Locale>.options(
-      leading: const AppIcon(Icons.language_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.language_outlined),
+      ),
       title: Text(appLocalizations.language),
       subtitle: Text(_getLocaleString(currentLocale)),
       delegate: OptionsDelegate(
@@ -491,7 +517,9 @@ class _ThemeItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.style_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.style_outlined),
+      ),
       title: Text(appLocalizations.theme),
       subtitle: Text(appLocalizations.themeDesc),
       delegate: NextDelegate(
@@ -508,7 +536,9 @@ class _BackupItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.cloud_sync_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.cloud_sync_outlined),
+      ),
       title: Text(appLocalizations.backupAndRecovery),
       subtitle: Text(appLocalizations.backupAndRecoveryDesc),
       delegate: NextDelegate(
@@ -525,7 +555,9 @@ class _HotkeyItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.keyboard_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.keyboard_outlined),
+      ),
       title: Text(appLocalizations.hotkeyManagement),
       subtitle: Text(appLocalizations.hotkeyManagementDesc),
       delegate: NextDelegate(
@@ -542,7 +574,9 @@ class _LoopbackItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem(
-      leading: const AppIcon(Icons.lock_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.lock_outlined),
+      ),
       title: Text(appLocalizations.loopback),
       subtitle: Text(appLocalizations.loopbackDesc),
       onTap: () {
@@ -558,7 +592,9 @@ class _AccessItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.view_list_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.view_list_outlined),
+      ),
       title: Text(appLocalizations.accessControl),
       subtitle: Text(appLocalizations.accessControlDesc),
       delegate: NextDelegate(
@@ -575,7 +611,9 @@ class _ConfigItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.developer_board_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.developer_board_outlined),
+      ),
       title: Text(appLocalizations.basicConfig),
       subtitle: Text(appLocalizations.basicConfigDesc),
       delegate: NextDelegate(
@@ -592,7 +630,9 @@ class _OtherSettingItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.auto_fix_high_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.auto_fix_high_outlined),
+      ),
       title: Text(appLocalizations.otherSettings),
       subtitle: Text(appLocalizations.otherSettingsDesc),
       delegate: NextDelegate(
@@ -609,7 +649,9 @@ class _SettingItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.settings_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.settings_outlined),
+      ),
       title: Text(appLocalizations.application),
       subtitle: Text(appLocalizations.applicationDesc),
       delegate: NextDelegate(
@@ -626,7 +668,9 @@ class _DisclaimerItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem(
-      leading: const AppIcon(Icons.gavel_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.gavel_outlined),
+      ),
       title: Text(appLocalizations.disclaimer),
       onTap: () => unawaited(globalState.appController.openDisclaimer()),
     );
@@ -639,7 +683,9 @@ class _InfoItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.info_outline),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.info_outline),
+      ),
       title: Text(appLocalizations.about),
       delegate: NextDelegate(
         title: appLocalizations.about,
@@ -655,11 +701,76 @@ class _DeveloperItem extends _ToolsItem {
   @override
   Widget build(BuildContext context) {
     return ListItem.next(
-      leading: const AppIcon(Icons.developer_board_outlined),
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.developer_board_outlined),
+      ),
       title: Text(appLocalizations.developerMode),
       delegate: NextDelegate(
         title: appLocalizations.developerMode,
         builder: (_) => const DeveloperView(),
+      ),
+    );
+  }
+}
+
+/// Sacramento gold brand header for the settings page (v0.0.8-pre),
+/// mirroring the dashboard/about signature. Static text only.
+class _SettingsBrandHeader extends StatelessWidget {
+  const _SettingsBrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(left: 24, right: 16, top: 8, bottom: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            appName,
+            style: TextStyle(
+              fontFamily: 'Sacramento',
+              fontSize: 36,
+              height: 1.0,
+              color: colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${globalState.packageInfo.version}'
+            '${globalState.isPre ? '-pre' : ''}',
+            style: context.textTheme.labelLarge?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pale-gold rounded tile behind every settings row icon. The inner
+/// [IconTheme] overrides ListItem's neutral leading color; switches
+/// already take the gold primary from the global SwitchTheme.
+class _SettingsIconTile extends StatelessWidget {
+  final Widget child;
+
+  const _SettingsIconTile({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: colorScheme.primary.opacity12,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: IconTheme(
+        data: IconThemeData(size: 20, color: colorScheme.primary),
+        child: Center(child: child),
       ),
     );
   }

@@ -151,9 +151,6 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
 
   List<ProxySourceRow> _rowsOf(Group group, double itemHeight) {
     final sections = _sectionsOf(group);
-    final selectedName = ref
-        .read(getSelectedProxyNameProvider(group.name))
-        .getSafeValue('');
     final searching = ref.read(queryProvider).isNotEmpty;
     return buildProxySourceRows(
       sections: sections,
@@ -164,7 +161,6 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
         groupName: group.name,
         section: section,
         sections: sections,
-        selectedName: selectedName,
         searching: searching,
       ),
     );
@@ -211,10 +207,11 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
     }
     globalState.appController.updateCurrentUnfoldSet(tempUnfoldSet);
     if (expanding) {
-      // Opening a group locates the current selection:
-      // group -> source section (auto-expanded) -> node.
+      // Opening a group scrolls it into view but keeps source sections
+      // at their remembered state (collapsed by default, v0.0.8-pre);
+      // only the explicit locate action reveals the selected section.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _scrollToSelected(groupName);
+        if (mounted) _scrollToSelected(groupName, revealSelected: false);
       });
     }
   }
@@ -308,11 +305,13 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
   static const _edgeFadeInset = 16.0;
   double _rise = 0;
 
-  void _scrollToSelected(String groupName) {
+  void _scrollToSelected(String groupName, {bool revealSelected = true}) {
     if (!_scrollController.hasClients) return;
-    // Locating always reveals the path: expand the source section that
-    // holds the selection before measuring where its row lands.
-    _expandSelectedSection(groupName);
+    // Explicit locating reveals the path: expand the source section that
+    // holds the selection before measuring where its row lands. Plain
+    // group opening passes revealSelected: false so sections stay at
+    // their remembered (default collapsed) state.
+    if (revealSelected) _expandSelectedSection(groupName);
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;

@@ -591,6 +591,10 @@ class ListHeader extends StatelessWidget {
   final EdgeInsets? padding;
   final double? space;
 
+  /// Optional title color override (settings page gold group titles);
+  /// null keeps the default onSurfaceVariant styling everywhere else.
+  final Color? titleColor;
+
   const ListHeader({
     super.key,
     required this.title,
@@ -598,6 +602,7 @@ class ListHeader extends StatelessWidget {
     this.padding,
     List<Widget>? actions,
     this.space,
+    this.titleColor,
   }) : actions = actions ?? const [];
 
   @override
@@ -623,10 +628,12 @@ class ListHeader extends StatelessWidget {
                       Text(
                         title,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant
-                              .opacity80,
+                          color:
+                              titleColor ??
+                              Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant
+                                  .opacity80,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -662,6 +669,7 @@ class SectionContainer extends StatelessWidget {
   final bool separated;
   final bool plain;
   final bool isFirst;
+  final Color? titleColor;
 
   const SectionContainer({
     super.key,
@@ -671,6 +679,7 @@ class SectionContainer extends StatelessWidget {
     this.separated = true,
     this.plain = false,
     this.isFirst = false,
+    this.titleColor,
   });
 
   @override
@@ -688,7 +697,12 @@ class SectionContainer extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (items.isNotEmpty && title != null)
-            ListHeader(title: title!, actions: actions, padding: headerPadding),
+            ListHeader(
+            title: title!,
+            actions: actions,
+            padding: headerPadding,
+            titleColor: titleColor,
+          ),
           ...genItems,
         ],
       );
@@ -723,7 +737,12 @@ class SectionContainer extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (title != null)
-          ListHeader(title: title!, actions: actions, padding: headerPadding),
+          ListHeader(
+            title: title!,
+            actions: actions,
+            padding: headerPadding,
+            titleColor: titleColor,
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
           child: CommonCard(type: CommonCardType.filled, child: content),
@@ -1022,6 +1041,7 @@ Widget generateListView(List<Widget> items, {bool shrinkWrap = false}) {
                 separated: item.separated,
                 plain: item.plain,
                 isFirst: true,
+                titleColor: item.titleColor,
               );
             }
             return item;
@@ -1040,6 +1060,7 @@ Widget generateListView(List<Widget> items, {bool shrinkWrap = false}) {
                 ),
                 actions: item.actions,
                 space: item.space,
+                titleColor: item.titleColor,
               );
             }
             return item;

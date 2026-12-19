@@ -305,10 +305,12 @@ List<ProxySourceSection> _bracketSections(
 }
 
 /// Manual expand/collapse state for source sections, keyed by
-/// (group, section). Defaults: the section holding the current selection
-/// is expanded (so group -> source -> node path is visible on open), or
-/// the first section when the selection is elsewhere/absent. Searching
-/// forces every section open so filtered nodes are never hidden.
+/// (group, section). Default (v0.0.8-pre, user request): every section
+/// starts collapsed; only sections the user expanded in this session
+/// (remembered in [_manual]) stay open. Explicit locate actions call
+/// [expand] to reveal the selected path. Searching forces every section
+/// open so filtered nodes are never hidden, and a single section is
+/// always rendered flat/open.
 class ProxySourceExpansion {
   final Map<String, bool> _manual = {};
   final Map<String, int> _versions = {};
@@ -327,15 +329,10 @@ class ProxySourceExpansion {
     required String groupName,
     required ProxySourceSection section,
     required List<ProxySourceSection> sections,
-    required String selectedName,
     required bool searching,
   }) {
     if (sections.length <= 1 || searching) return true;
-    final manual = _manual[_key(groupName, section.key)];
-    if (manual != null) return manual;
-    if (section.contains(selectedName)) return true;
-    final anyContains = sections.any((s) => s.contains(selectedName));
-    return !anyContains && identical(section, sections.first);
+    return _manual[_key(groupName, section.key)] ?? false;
   }
 
   void toggle(String groupName, String sectionKey, bool currentlyExpanded) {

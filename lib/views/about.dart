@@ -65,7 +65,10 @@ class AboutView extends StatelessWidget {
       title: appLocalizations.more,
       items: [
         for (var i = 0; i < links.length; i += 2)
-          _LinkGridRow(left: links[i], right: links[i + 1]),
+          _LinkGridRow(
+            left: links[i],
+            right: i + 1 < links.length ? links[i + 1] : null,
+          ),
       ],
     );
   }
@@ -112,7 +115,7 @@ class AboutView extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                '${globalState.packageInfo.version}-pre',
+                                '${globalState.packageInfo.version}${globalState.isPre ? '-pre' : ''}',
                                 style: Theme.of(context).textTheme.labelLarge,
                               ),
                               if (!AppIdentity.isStandard)
@@ -230,9 +233,12 @@ class _DeveloperModeDetectorState extends State<_DeveloperModeDetector> {
 
 class _LinkGridRow extends StatelessWidget {
   final _LinkTile left;
-  final _LinkTile right;
 
-  const _LinkGridRow({required this.left, required this.right});
+  /// Null on the last row when the link count is odd; the right cell is
+  /// left empty so the two-column alignment is preserved.
+  final _LinkTile? right;
+
+  const _LinkGridRow({required this.left, this.right});
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +257,7 @@ class _LinkGridRow extends StatelessWidget {
               alpha: colorScheme.brightness == Brightness.light ? 0.6 : 0.45,
             ),
           ),
-          Expanded(child: right),
+          Expanded(child: right ?? const SizedBox()),
         ],
       ),
     );

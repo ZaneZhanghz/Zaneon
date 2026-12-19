@@ -313,7 +313,7 @@ class Tray {
 
       menuItems.add(
         MenuItem.submenu(
-          label: appLocalizations.tools,
+          label: appLocalizations.settings,
           submenu: Menu(items: moreMenuItems),
         ),
       );

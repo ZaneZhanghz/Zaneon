@@ -10,6 +10,15 @@ class ProfileItem extends StatelessWidget {
   final VoidCallback? onToggleExpanded;
   final void Function(String? value) onChanged;
 
+  /// Bundle-member switch (v0.0.9): non-null only on member cards inside
+  /// a merged profile. Value derives from currentProfileId; turning it
+  /// off switches back to the bundle, never to no current profile.
+  final bool? memberSwitchValue;
+  final void Function(bool value)? onMemberSwitchChanged;
+
+  /// Bundle header anchor, e.g. 当前：合并 / 当前：花海 (v0.0.9).
+  final String? currentLabel;
+
   const ProfileItem({
     super.key,
     required this.profile,
@@ -20,6 +29,9 @@ class ProfileItem extends StatelessWidget {
     this.nested = false,
     this.expanded,
     this.onToggleExpanded,
+    this.memberSwitchValue,
+    this.onMemberSwitchChanged,
+    this.currentLabel,
   });
 
   Future<void> _handleDeleteProfile(BuildContext context) async {
@@ -151,14 +163,43 @@ class ProfileItem extends StatelessWidget {
           const SizedBox(width: 6),
           Text('·', style: context.textTheme.labelMedium?.toLight),
           const SizedBox(width: 6),
-          Text(
-            subtitleText,
-            style: context.textTheme.labelMedium?.toLight,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          Flexible(
+            child: Text(
+              subtitleText,
+              style: context.textTheme.labelMedium?.toLight,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
+        if (currentLabel != null) ...[
+          const SizedBox(width: 8),
+          Flexible(child: _buildCurrentChip(context, currentLabel!)),
+        ] else if (memberSwitchValue == true) ...[
+          const SizedBox(width: 8),
+          _buildCurrentChip(context, '当前'),
+        ],
       ],
+    );
+  }
+
+  Widget _buildCurrentChip(BuildContext context, String label) {
+    final primary = context.colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.textTheme.labelSmall?.copyWith(
+          color: primary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 
@@ -895,7 +936,9 @@ class ProfileItem extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(right: 36),
+                    padding: EdgeInsets.only(
+                      right: memberSwitchValue != null ? 96 : 36,
+                    ),
                     child: _buildTitleRow(context),
                   ),
                   _buildContentInfo(context),
@@ -903,6 +946,22 @@ class ProfileItem extends StatelessWidget {
               ),
             ),
             Positioned(top: 6, right: 6, child: trailingWidget),
+            if (memberSwitchValue != null)
+              Positioned(
+                top: 2,
+                right: 40,
+                child: Semantics(
+                  label: '使用此成员',
+                  toggled: memberSwitchValue,
+                  child: Transform.scale(
+                    scale: 0.82,
+                    child: Switch(
+                      value: memberSwitchValue!,
+                      onChanged: onMemberSwitchChanged,
+                    ),
+                  ),
+                ),
+              ),
             if (onToggleExpanded != null)
               Positioned(
                 right: 6,

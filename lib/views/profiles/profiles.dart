@@ -124,6 +124,19 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
         null => null,
       },
       groupValue: currentProfileId,
+      currentLabel: switch (profile.bundle) {
+        null => null,
+        final bundle =>
+          currentProfileId == profile.id
+              ? '当前：合并'
+              : switch (bundle.members
+                    .where((member) => member.id == currentProfileId)
+                    .firstOrNull) {
+                  final member? =>
+                    '当前：${profiles.getProfile(member.id)?.label ?? member.id}',
+                  null => null,
+                },
+      },
       onChanged: (profileId) {
         ref.read(currentProfileIdProvider.notifier).value = profileId;
       },
@@ -157,35 +170,13 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
     int columns,
     Set<String> folded,
   ) {
-    final items = <GridItem>[];
-    var currentShown = false;
-    for (final profile in profiles) {
-      if (folded.contains(profile.id)) continue;
-      items.add(_buildGridItem(profile, profiles, currentProfileId, columns));
-      // Members of a collapsed bundle stay hidden behind its node tree,
-      // except the current profile, which keeps its card under the bundle.
-      final bundle = profile.bundle;
-      if (currentShown ||
-          bundle == null ||
-          !bundle.collapsed ||
-          currentProfileId == null ||
-          !bundle.members.any((member) => member.id == currentProfileId)) {
-        continue;
-      }
-      final current = profiles.getProfile(currentProfileId);
-      if (current == null) continue;
-      currentShown = true;
-      items.add(
-        _buildGridItem(
-          current,
-          profiles,
-          currentProfileId,
-          columns,
-          nested: true,
-        ),
-      );
-    }
-    return items;
+    // v0.0.9: no extra nested member card under a bundle; the bundle
+    // header shows 当前：合并/成员名 and the member switch marks it.
+    return [
+      for (final profile in profiles)
+        if (!folded.contains(profile.id))
+          _buildGridItem(profile, profiles, currentProfileId, columns),
+    ];
   }
 
   void _handleShowAddExtendPage() {

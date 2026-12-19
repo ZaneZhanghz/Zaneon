@@ -201,6 +201,7 @@ final Map<IconData, IconData> _phosphorIconMap = {
   Icons.manage_search_rounded: PhosphorIconsRegular.fileMagnifyingGlass,
   Icons.memory: PhosphorIconsRegular.cpu,
   Icons.menu: PhosphorIconsRegular.list,
+  Icons.menu_book_outlined: PhosphorIconsRegular.bookOpen,
   Icons.merge_type: PhosphorIconsRegular.gitMerge,
   Icons.monitor_heart_outlined: PhosphorIconsRegular.heartbeat,
   Icons.more_horiz_rounded: PhosphorIconsRegular.dotsThree,

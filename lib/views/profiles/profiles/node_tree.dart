@@ -311,14 +311,11 @@ class _ProfileNodeTreeState extends State<_ProfileNodeTree> {
   }
 
   void _loadTargets({bool retryFailed = false}) {
-    // Lazy members (v0.0.7): expanding a bundle card must not export and
-    // parse every member just to show node counts. Only the profile
-    // itself (non-bundle) and members the user actually expanded load;
-    // counts appear once a member has been opened (then served from the
-    // revision-keyed cache with zero parsing while unchanged).
-    final isBundle = widget.profile.bundle != null;
+    // Bundle member cards own their node trees and load them when their
+    // expand control is used. Do not issue a second load from the bundle
+    // tree; standalone profile cards load their own tree here.
+    if (widget.profile.bundle != null) return;
     for (final target in _targets) {
-      if (isBundle && !_expandedMembers.contains(target.id)) continue;
       final result = _results[target.id];
       if (result != null &&
           _targetDates[target.id] == target.lastUpdateDate &&
@@ -353,9 +350,6 @@ class _ProfileNodeTreeState extends State<_ProfileNodeTree> {
         _profileTreeExpandedMembers.add(_memberKey(memberId));
       }
     });
-    if (_expandedMembers.contains(memberId)) {
-      _loadTargets();
-    }
   }
 
   Widget _buildMessage(
@@ -446,31 +440,6 @@ class _ProfileNodeTreeState extends State<_ProfileNodeTree> {
     );
   }
 
-  Widget _buildMemberCount(BuildContext context, Profile target) {
-    final result = _results[target.id];
-    if (result == null) {
-      // Not parsed yet (lazy): expanding the member loads it.
-      return Text(
-        appLocalizations.bundleExpand,
-        style: context.textTheme.labelSmall?.toLight,
-      );
-    }
-    if (result.failed) {
-      return Text(
-        appLocalizations.profileParseErrorDesc,
-        style: context.textTheme.labelSmall?.copyWith(
-          color: context.colorScheme.error,
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-    return Text(
-      appLocalizations.bundleProxies(result.nodes.length),
-      style: context.textTheme.labelSmall?.toLight,
-    );
-  }
-
   Widget _buildMember(BuildContext context, BundleMember member) {
     final target = widget.profiles.getProfile(member.id);
     if (target == null) {
@@ -498,87 +467,25 @@ class _ProfileNodeTreeState extends State<_ProfileNodeTree> {
         ),
       );
     }
-    final expanded = _expandedMembers.contains(member.id);
-    final selected = target.id == widget.groupValue;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            SizedBox.square(
-              dimension: 36,
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                onPressed: () => widget.onChanged(target.id),
-                tooltip: target.label ?? target.id,
-                icon: Icon(
-                  context.resolveIcon(
-                    selected
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                  ),
-                  size: 20,
-                  color: selected ? context.colorScheme.primary : null,
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  EmojiText(
-                    target.label ?? target.id,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  _buildMemberCount(context, target),
-                ],
-              ),
-            ),
-            SizedBox.square(
-              dimension: 36,
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                onPressed: () => _toggleMember(member.id),
-                tooltip: expanded
-                    ? appLocalizations.collapse
-                    : appLocalizations.bundleExpand,
-                icon: AnimatedRotation(
-                  turns: expanded ? 0.5 : 0,
-                  duration: midDuration,
-                  curve: Curves.easeOutCubic,
-                  child: Icon(
-                    context.resolveIcon(Icons.expand_more),
-                    size: 22,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        _TreeExpandSection(
-          expanded: expanded,
-          builder: (context) => Container(
-            margin: const EdgeInsets.only(left: 17),
-            padding: const EdgeInsets.only(left: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: context.colorScheme.outlineVariant,
-                  width: 2,
-                ),
-              ),
-            ),
-            child: _buildNodes(context, target.id),
-          ),
-        ),
-      ],
+    // v0.0.9: member renders as a full original-style profile card
+    // (expiry, usage bar, traffic/nodes/update, three-dot menu), plus
+    // the member switch and the expand arrow for its node tree.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ProfileItem(
+        key: Key('member-${widget.profile.id}-${target.id}'),
+        profile: target,
+        profiles: widget.profiles,
+        nested: true,
+        mergedInto: widget.profile.label ?? widget.profile.id,
+        expanded: _expandedMembers.contains(member.id),
+        onToggleExpanded: () => _toggleMember(member.id),
+        groupValue: widget.groupValue,
+        onChanged: widget.onChanged,
+        memberSwitchValue: target.id == widget.groupValue,
+        onMemberSwitchChanged: (value) =>
+            widget.onChanged(value ? target.id : widget.profile.id),
+      ),
     );
   }
 

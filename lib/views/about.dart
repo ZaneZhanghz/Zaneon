@@ -115,7 +115,7 @@ class AboutView extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                '${globalState.packageInfo.version}${globalState.isPre ? '-pre' : ''}',
+                                globalState.displayVersion,
                                 style: Theme.of(context).textTheme.labelLarge,
                               ),
                               if (!AppIdentity.isStandard)

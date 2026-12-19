@@ -72,6 +72,13 @@ class GlobalState {
   bool isPre = true;
 
   bool get isPreRelease => isPre && !kDebugMode && !AppIdentity.isDev;
+
+  /// Single version-format entry for UI display. Android versionName
+  /// already carries the -pre suffix, so strip it before appending once.
+  String get displayVersion {
+    final base = packageInfo.version.replaceAll(RegExp(r'(-pre)+$'), '');
+    return isPre ? '$base-pre' : base;
+  }
   String? coreSHA256;
   late PackageInfo packageInfo;
   VoidCallback? focusDashboardStartSwitch;

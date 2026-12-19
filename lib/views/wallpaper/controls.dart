@@ -188,7 +188,7 @@ class _WallpaperPageItem extends ConsumerWidget {
     WallpaperPage.profileTab => Icons.folder_shared_outlined,
     WallpaperPage.toolTab => Icons.construction_outlined,
     WallpaperPage.connections => Icons.cable_rounded,
-    WallpaperPage.logs => Icons.adb_rounded,
+    WallpaperPage.logs => Icons.menu_book_outlined,
     WallpaperPage.toolbox => Icons.handyman_outlined,
     WallpaperPage.tools => Icons.speed_rounded,
     WallpaperPage.proxies => Icons.article_outlined,

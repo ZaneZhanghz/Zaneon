@@ -393,8 +393,10 @@ mixin StartToggleMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 /// Center start/stop action for the bottom navigation dock (Zaneon).
 /// A 60dp circle the dock raises [navBarCenterProtrusion] above its top
 /// edge, with the label sitting inside the dock below it.
-/// Running: solid gold with glow + pause icon + 停止 label.
-/// Stopped: black body, thin gold ring, gold play icon + 启动 label.
+/// Running: solid gold with glow + square stop icon + 停止 label.
+/// Stopped: light theme black body/gold play; dark theme gold body/
+/// black play (v0.0.9). No 运行中 text; shape + gold carry the state,
+/// with a short one-shot icon/glow transition.
 class NavStartButton extends ConsumerStatefulWidget {
   const NavStartButton({super.key});
 
@@ -436,6 +438,13 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
     final colorScheme = context.colorScheme;
     final gold = const Color(defaultPrimaryColor);
     final busy = isToggling || isRestarting || !state.isInit;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    // v0.0.9 light/dark split: stopped key inverts between themes,
+    // running stays solid gold with a dark square in both.
+    final keyColor = displayStart || isDark
+        ? gold
+        : const Color(0xFF101013);
+    final iconColor = displayStart || isDark ? Colors.black : gold;
     return Semantics(
       button: true,
       label: displayStart ? '停止' : '启动',
@@ -454,9 +463,7 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
               height: 60,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                // Black body in both themes when stopped, so the gold ring
-                // and icon read as the brand mark; solid gold when running.
-                color: displayStart ? gold : const Color(0xFF101013),
+                color: keyColor,
                 border: Border.all(color: gold, width: 1.5),
                 boxShadow: displayStart
                     ? [
@@ -474,21 +481,32 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
                         ),
                       ],
               ),
-              child: busy
-                  ? Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: displayStart ? Colors.black : gold,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: animation,
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: busy
+                    ? Padding(
+                        key: const ValueKey('busy'),
+                        padding: const EdgeInsets.all(18),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: iconColor,
+                        ),
+                      )
+                    : Icon(
+                        displayStart
+                            ? Icons.stop_rounded
+                            : Icons.play_arrow_rounded,
+                        key: ValueKey(displayStart),
+                        size: 32,
+                        color: iconColor,
                       ),
-                    )
-                  : Icon(
-                      displayStart
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 32,
-                      color: displayStart ? Colors.black : gold,
-                    ),
+              ),
             ),
             const SizedBox(height: 3),
             Text(

@@ -738,8 +738,7 @@ class _SettingsBrandHeader extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            '${globalState.packageInfo.version}'
-            '${globalState.isPre ? '-pre' : ''}',
+            globalState.displayVersion,
             style: context.textTheme.labelLarge?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),

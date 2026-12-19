@@ -727,14 +727,11 @@ class _SettingsBrandHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(
-            appName,
-            style: TextStyle(
-              fontFamily: 'Sacramento',
-              fontSize: 36,
-              height: 1.0,
-              color: colorScheme.primary,
-            ),
+          Image.asset(
+            'assets/images/wordmark.png',
+            height: 32,
+            fit: BoxFit.contain,
+            semanticLabel: appName,
           ),
           const SizedBox(width: 8),
           Text(

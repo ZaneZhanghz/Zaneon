@@ -128,22 +128,35 @@ class ProxyDelayText extends StatelessWidget {
           }
 
           final delayColor = utils.getDelayColor(delay);
-          final text = Text(
-            delay > 0 ? '$delay ms' : 'Timeout',
-            style: context.textTheme.labelSmall?.copyWith(
-              overflow: TextOverflow.ellipsis,
-              fontWeight: FontWeight.w700,
-              // Keep the green/orange/red tier hue; darken it on the gold
-              // selected card so it stays readable.
-              color: emphasized
-                  ? Color.lerp(delayColor, Colors.black, 0.35)
-                  : delayColor,
+          // v0.1.0 delay pill: gold-tier text on a faint gold wash.
+          final pill = Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+            decoration: BoxDecoration(
+              color: (delayColor ?? colorScheme.primary)
+                  .withValues(alpha: emphasized ? 0.22 : 0.13),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: (delayColor ?? colorScheme.primary)
+                    .withValues(alpha: 0.35),
+                width: 0.7,
+              ),
+            ),
+            child: Text(
+              delay > 0 ? '$delay ms' : 'Timeout',
+              style: context.textTheme.labelSmall?.copyWith(
+                overflow: TextOverflow.ellipsis,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
+                color: emphasized
+                    ? Color.lerp(delayColor, Colors.black, 0.35)
+                    : delayColor,
+              ),
             ),
           );
 
-          if (!enableTest) return text;
+          if (!enableTest) return pill;
 
-          return GestureDetector(onTap: _handleTestCurrentDelay, child: text);
+          return GestureDetector(onTap: _handleTestCurrentDelay, child: pill);
         },
       ),
     );

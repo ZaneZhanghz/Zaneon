@@ -83,21 +83,33 @@ class OutboundModeV2 extends StatelessWidget {
                     final mode = ref.watch(
                       patchClashConfigProvider.select((state) => state.mode),
                     );
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final item in Mode.values) ...[
-                          if (item != Mode.values.first)
-                            const SizedBox(width: 8),
-                          Expanded(
-                            child: _OutboundModePill(
-                              mode: item,
-                              selected: item == mode,
-                              vertical: true,
+                    // v0.1.0 segmented bar: one track, gold segment slides
+                    // by selection (static track, zero extra animation cost
+                    // beyond the existing pill color transition).
+                    return Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final item in Mode.values) ...[
+                            if (item != Mode.values.first)
+                              const SizedBox(width: 3),
+                            Expanded(
+                              child: _OutboundModePill(
+                                mode: item,
+                                selected: item == mode,
+                                vertical: true,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     );
                   },
                 ),
@@ -155,6 +167,8 @@ class _OutboundModePill extends StatelessWidget {
           decoration: ShapeDecoration(
             color: selected
                 ? colorScheme.primary
+                : vertical
+                ? Colors.transparent
                 : colorScheme.surfaceContainer,
             shape: StadiumBorder(
               side: isFocused

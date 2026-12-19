@@ -398,14 +398,12 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text(
-                  'Zaneon',
-                  style: TextStyle(
-                    fontFamily: 'Sacramento',
-                    fontSize: 34,
-                    height: 1.0,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                // v0.1.0 clean gold wordmark (no PROXY CLIENT subline).
+                Image.asset(
+                  'assets/images/wordmark.png',
+                  height: 30,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Zaneon',
                 ),
                 if (globalState.isPre) ...[
                   const SizedBox(width: 7),

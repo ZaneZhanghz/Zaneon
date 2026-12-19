@@ -404,8 +404,24 @@ class NavStartButton extends ConsumerStatefulWidget {
   ConsumerState<NavStartButton> createState() => _NavStartButtonState();
 }
 
+/// v0.1.0 double-N start key: stopped = black key, dim gold NN, red dot;
+/// tap sweeps a bright light left-to-right along the NN to the dot, which
+/// turns green (steady, never blinking); stopping sweeps back to red.
+/// One short animation on toggle only, no resident animation, no label.
 class _NavStartButtonState extends ConsumerState<NavStartButton>
-    with StartToggleMixin {
+    with StartToggleMixin, SingleTickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  );
+  bool? _lastStart;
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
   void _handleShowAddProfile() {
     showExtend(
       context,
@@ -426,6 +442,16 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
     final isRestarting = ref.watch(isRestartingCoreProvider);
     final isStart = ref.watch(runTimeProvider.select((time) => time != null));
     final displayStart = isSmartStopped ? false : (optimisticStart ?? isStart);
+    if (_lastStart != null && _lastStart != displayStart) {
+      if (displayStart) {
+        _sweep.forward(from: 0);
+      } else {
+        _sweep.reverse(from: 1);
+      }
+    } else if (_lastStart == null && displayStart) {
+      _sweep.value = 1;
+    }
+    _lastStart = displayStart;
     final canPress =
         state.isInit && state.hasProfile && !isToggling && !isRestarting;
     final hasNoProfile =
@@ -435,92 +461,104 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
         : hasNoProfile
         ? _handleShowAddProfile
         : null;
-    final colorScheme = context.colorScheme;
     final gold = const Color(defaultPrimaryColor);
     final busy = isToggling || isRestarting || !state.isInit;
-    final isDark = colorScheme.brightness == Brightness.dark;
-    // v0.0.9 light/dark split: stopped key inverts between themes,
-    // running stays solid gold with a dark square in both.
-    final keyColor = displayStart || isDark
-        ? gold
-        : const Color(0xFF101013);
-    final iconColor = displayStart || isDark ? Colors.black : gold;
     return Semantics(
       button: true,
       label: displayStart ? '停止' : '启动',
       child: GestureDetector(
-        // Opaque so the whole 60dp circle (plus label) is the touch target,
-        // comfortably above the 48dp minimum.
         behavior: HitTestBehavior.opaque,
         onTap: onPressed,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
+        child: AnimatedBuilder(
+          animation: _sweep,
+          builder: (context, _) {
+            final v = Curves.easeInOut.transform(_sweep.value);
+            final dotColor = Color.lerp(
+              const Color(0xFFE5484D),
+              const Color(0xFF30A46C),
+              v,
+            )!;
+            return Container(
               width: 60,
               height: 60,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: keyColor,
-                border: Border.all(color: gold, width: 1.5),
-                boxShadow: displayStart
-                    ? [
-                        BoxShadow(
-                          color: gold.withValues(alpha: 0.55),
-                          blurRadius: 20,
-                          spreadRadius: 1,
+                color: const Color(0xFF101013),
+                border: Border.all(
+                  color: gold.withValues(alpha: 0.35 + 0.65 * v),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: gold.withValues(alpha: 0.45 * v),
+                    blurRadius: 18,
+                    spreadRadius: 1,
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.28),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: busy
+                  ? const Padding(
+                      padding: EdgeInsets.all(18),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Color(defaultPrimaryColor),
+                      ),
+                    )
+                  : Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // Dim NN base, bright NN revealed by the sweep.
+                        Opacity(
+                          opacity: 0.45,
+                          child: Image.asset(
+                            'assets/images/logo_nn.png',
+                            width: 38,
+                            fit: BoxFit.contain,
+                          ),
                         ),
-                      ]
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.28),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
+                        SizedBox(
+                          width: 38,
+                          height: 26,
+                          child: ClipRect(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: v.clamp(0.0, 1.0),
+                              child: Image.asset(
+                                'assets/images/logo_nn.png',
+                                width: 38,
+                                height: 26,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 9,
+                          bottom: 11,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: dotColor,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: dotColor.withValues(alpha: 0.7),
+                                  blurRadius: 6,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
-              ),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                switchInCurve: Curves.easeOutBack,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) => ScaleTransition(
-                  scale: animation,
-                  child: FadeTransition(opacity: animation, child: child),
-                ),
-                child: busy
-                    ? Padding(
-                        key: const ValueKey('busy'),
-                        padding: const EdgeInsets.all(18),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: iconColor,
-                        ),
-                      )
-                    : Icon(
-                        displayStart
-                            ? Icons.stop_rounded
-                            : Icons.play_arrow_rounded,
-                        key: ValueKey(displayStart),
-                        size: 32,
-                        color: iconColor,
-                      ),
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              displayStart ? '停止' : '启动',
-              style: TextStyle(
-                fontSize: 11,
-                height: 1.2,
-                fontWeight: FontWeight.w600,
-                // Scheme primary (not raw gold) so the label stays readable
-                // on the light dock as well as the dark one.
-                color: colorScheme.primary,
-              ),
-            ),
-          ],
+                    ),
+            );
+          },
         ),
       ),
     );

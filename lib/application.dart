@@ -16,6 +16,7 @@ import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/sidebar.dart';
 import 'package:bett_box/widgets/wallpaper.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -385,6 +386,13 @@ class ApplicationState extends ConsumerState<Application>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // v0.1.0: drop decoded live images when backgrounded; they reload
+    // on return. Frees GPU/CPU image memory with zero visual change.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    }
     _syncAutoUpdateTasks();
   }
 

@@ -38,6 +38,9 @@ Future<void> main(List<String> args) async {
   }
 
   PaintingBinding.instance.imageCache.maximumSizeBytes = 50 * 1024 * 1024;
+  // v0.1.0: also cap entry count so many small icons cannot grow the
+  // cache bookkeeping without bound (bytes cap alone allows thousands).
+  PaintingBinding.instance.imageCache.maximumSize = 100;
 
   final version = await system.version;
   await Future.wait([

@@ -34,9 +34,14 @@ final _bridgeInterfaceRegExp = RegExp(
 class Utils {
   Color? getDelayColor(int? delay) {
     if (delay == null) return null;
-    if (delay < 0) return Colors.red;
-    if (delay < 600) return Colors.green;
-    return const Color(0xFFC57F0A);
+    // v0.1.0 gold tiers (no traffic-light colors): bright gold is fast,
+    // dimming through amber to grey as latency grows; timeout stays red
+    // only as an error signal.
+    if (delay <= 0) return Colors.red;
+    if (delay < 150) return const Color(0xFFE8C766);
+    if (delay < 300) return const Color(0xFFC9A227);
+    if (delay < 600) return const Color(0xFF9A7B2D);
+    return const Color(0xFF8A8A8A);
   }
 
   String countryCodeToEmoji(String countryCode) {

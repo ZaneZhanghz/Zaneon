@@ -38,7 +38,11 @@ final class DAVFile {
   final int size;
   final DateTime? mTime;
 
-  const DAVFile({required this.name, required this.size, this.mTime});
+  /// Full server path when known (set for backup listings so files in
+  /// subdirectories / the legacy Bettbox directory can be fetched).
+  final String? path;
+
+  const DAVFile({required this.name, required this.size, this.mTime, this.path});
 }
 
 class DAVTransport {
@@ -470,10 +474,29 @@ class DAVClient {
 
   String get root => '/$appName';
 
-  String get baseName =>
-      fileName.replaceAll(RegExp(r'\.zip$', caseSensitive: false), '');
+  /// Legacy pre-rename backup directory, still listed for recovery.
+  static const legacyRoot = '/Bettbox';
 
-  String get backupFile => '$root/$fileName';
+  /// fileName may carry a subdirectory, e.g. 'ZANE/Bettbox.zip'.
+  List<String> get _fileParts => fileName
+      .split('/')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty && e != '.' && e != '..')
+      .toList();
+
+  String get _subDir {
+    final parts = _fileParts;
+    return parts.length > 1 ? '/${parts.sublist(0, parts.length - 1).join('/')}' : '';
+  }
+
+  String get backupDir => '$root$_subDir';
+
+  String get legacyBackupDir => '$legacyRoot$_subDir';
+
+  String get baseName => (_fileParts.isEmpty ? fileName : _fileParts.last)
+      .replaceAll(RegExp(r'\.zip$', caseSensitive: false), '');
+
+  String get backupFile => '$backupDir/$baseName.zip';
 
   RegExp get _backupPattern => RegExp(
     '^${RegExp.escape(baseName)}(?:_(\\d{8})_(\\d{2}))?\\.zip\$',
@@ -485,15 +508,27 @@ class DAVClient {
   }
 
   Future<List<DAVFile>> _listBackupFiles() async {
-    final List<DAVFile> rawFiles;
-    try {
-      rawFiles = await _transport.list(root);
-    } on DAVException catch (e) {
-      if (e.statusCode == 404) return [];
-      rethrow;
-    }
     final reg = _backupPattern;
-    final validFiles = rawFiles.where((f) => reg.hasMatch(f.name)).toList();
+    final byPath = <String, DAVFile>{};
+    for (final dir in {backupDir, legacyBackupDir}) {
+      final List<DAVFile> rawFiles;
+      try {
+        rawFiles = await _transport.list(dir);
+      } on DAVException catch (e) {
+        if (e.statusCode == 404) continue;
+        rethrow;
+      }
+      for (final f in rawFiles.where((f) => reg.hasMatch(f.name))) {
+        final path = '$dir/${f.name}';
+        byPath[path] = DAVFile(
+          name: f.name,
+          size: f.size,
+          mTime: f.mTime,
+          path: path,
+        );
+      }
+    }
+    final validFiles = byPath.values.toList();
 
     validFiles.sort((a, b) {
       final matchA = reg.firstMatch(a.name);
@@ -543,8 +578,10 @@ class DAVClient {
     final files = await _listBackupFiles();
     if (files.length <= 10) return;
     for (final f in files.sublist(10)) {
+      // Never prune legacy-directory backups automatically.
+      if (f.path != null && !f.path!.startsWith('$backupDir/')) continue;
       try {
-        await _transport.delete('$root/${f.name}');
+        await _transport.delete(f.path ?? '$backupDir/${f.name}');
       } catch (e) {
         commonPrint.warn('Prune backups failed: $e', module: 'Backup');
       }
@@ -553,14 +590,22 @@ class DAVClient {
 
   Future<bool> backup(Uint8List data) async {
     return await _retryOperation(() async {
-      try {
-        await _transport.mkcol(root);
-      } catch (e) {
-        if (_isFatal(e)) rethrow;
-        commonPrint.debug('Create dir skipped: $e', module: 'Backup');
+      // Create every level (root + fileName subdirectory); mkcol accepts
+      // 405 for existing collections, other errors surface instead of
+      // failing later with a bare 409 on PUT.
+      final segments = backupDir.split('/').where((e) => e.isNotEmpty);
+      var current = '';
+      for (final segment in segments) {
+        current = '$current/$segment';
+        try {
+          await _transport.mkcol(current);
+        } catch (e) {
+          if (_isFatal(e)) rethrow;
+          commonPrint.debug('Create dir $current skipped: $e', module: 'Backup');
+        }
       }
       final targetName = await _nextBackupFileName();
-      await _transport.put('$root/$targetName', data);
+      await _transport.put('$backupDir/$targetName', data);
       commonPrint.log('Uploaded $targetName', module: 'Backup');
 
       try {
@@ -576,8 +621,15 @@ class DAVClient {
   Future<List<int>> recovery([String? targetFileName]) async {
     return await _retryOperation(() async {
       final target = targetFileName ?? backupFile;
-      final targetPath = target.startsWith('/') ? target : '$root/$target';
-      final data = await _transport.get(targetPath);
+      final targetPath = target.startsWith('/') ? target : '$backupDir/$target';
+      List<int> data;
+      try {
+        data = await _transport.get(targetPath);
+      } on DAVException catch (e) {
+        // Fall back to the legacy Bettbox directory for old backups.
+        if (e.statusCode != 404 || target.startsWith('/')) rethrow;
+        data = await _transport.get('$legacyBackupDir/$target');
+      }
       commonPrint.log('Downloaded $target', module: 'Backup');
       return data;
     }, operationName: 'recovery');

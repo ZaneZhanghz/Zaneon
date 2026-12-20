@@ -14,6 +14,15 @@ val mStorePassword: String? = localProperties.getProperty("storePassword")
 val mKeyAlias: String? = localProperties.getProperty("keyAlias")
 val mKeyPassword: String? = localProperties.getProperty("keyPassword")
 val isRelease = mStoreFile.exists() && mStorePassword != null && mKeyAlias != null && mKeyPassword != null
+val wantsReleaseBuild = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
+if (wantsReleaseBuild && !isRelease) {
+    throw GradleException(
+        "Release signing not configured: keystore.jks and storePassword/keyAlias/keyPassword " +
+            "in local.properties are required. Refusing to fall back to debug signing."
+    )
+}
 
 android {
     namespace = "com.appshub.bettbox"

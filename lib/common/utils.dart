@@ -298,26 +298,37 @@ class Utils {
   }
 
   int compareVersions(String version1, String version2) {
-    List<String> v1 = version1.split('+')[0].split('.');
-    List<String> v2 = version2.split('+')[0].split('.');
-    int major1 = int.parse(v1[0]);
-    int major2 = int.parse(v2[0]);
-    if (major1 != major2) {
-      return major1.compareTo(major2);
+    (List<int>, String) parse(String version) {
+      final core = version.trim().replaceFirst(RegExp(r'^[vV]'), '');
+      final buildSplit = core.split('+');
+      final main = buildSplit.first;
+      final dash = main.indexOf('-');
+      final numeric = dash >= 0 ? main.substring(0, dash) : main;
+      final suffix = dash >= 0 ? main.substring(dash + 1) : '';
+      final parts = numeric
+          .split('.')
+          .map((e) => int.tryParse(e.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+          .toList();
+      while (parts.length < 3) {
+        parts.add(0);
+      }
+      final build = buildSplit.length > 1
+          ? int.tryParse(buildSplit[1].replaceAll(RegExp(r'[^0-9]'), '')) ?? 0
+          : 0;
+      return ([...parts.take(3), build], suffix);
     }
-    int minor1 = v1.length > 1 ? int.parse(v1[1]) : 0;
-    int minor2 = v2.length > 1 ? int.parse(v2[1]) : 0;
-    if (minor1 != minor2) {
-      return minor1.compareTo(minor2);
+
+    final (parts1, suffix1) = parse(version1);
+    final (parts2, suffix2) = parse(version2);
+    for (var i = 0; i < parts1.length; i++) {
+      final cmp = parts1[i].compareTo(parts2[i]);
+      if (cmp != 0) return cmp;
     }
-    int patch1 = v1.length > 2 ? int.parse(v1[2]) : 0;
-    int patch2 = v2.length > 2 ? int.parse(v2[2]) : 0;
-    if (patch1 != patch2) {
-      return patch1.compareTo(patch2);
-    }
-    int build1 = version1.contains('+') ? int.parse(version1.split('+')[1]) : 0;
-    int build2 = version2.contains('+') ? int.parse(version2.split('+')[1]) : 0;
-    return build1.compareTo(build2);
+    // Same numeric version: a release without suffix outranks a
+    // prerelease suffix (e.g. 0.1.2 > 0.1.2-pre).
+    if (suffix1.isEmpty && suffix2.isNotEmpty) return 1;
+    if (suffix1.isNotEmpty && suffix2.isEmpty) return -1;
+    return suffix1.compareTo(suffix2);
   }
 
   final Map<String, String> _pinyinCache = {};

@@ -14,10 +14,16 @@ class AppIdentity {
   static const mainExecutableName = productName;
   static const coreExecutableName = '${compactName}Core';
   static const dataDirName = compactName;
-  static const tunDeviceName = compactName;
+  // Independent from Bettbox so both clients can coexist on Windows.
+  static const tunDeviceName = isDev ? 'ZaneonDev' : 'Zaneon';
 }
 
 class WindowsHelperIdentity {
-  static const serviceName = '${AppIdentity.compactName}HelperService';
-  static const pipeName = '\\\\.\\pipe\\${AppIdentity.compactName}.Helper';
+  // Independent from Bettbox's BettboxHelperService / Bettbox.Helper.
+  static const serviceName = AppIdentity.isDev
+      ? 'ZaneonDevHelperService'
+      : 'ZaneonHelperService';
+  static const pipeName = AppIdentity.isDev
+      ? r'\\.\pipe\ZaneonDev.Helper'
+      : r'\\.\pipe\Zaneon.Helper';
 }

@@ -167,6 +167,28 @@ class Preferences {
       await preferences?.remove(configKey);
     }
 
+    // One-time migration (v0.1.2): find-process default always -> strict,
+    // and the TUN device name Bettbox -> Zaneon so both clients coexist.
+    // Guarded by a preferences flag so an explicit later choice of
+    // 'always' is respected.
+    if (selected != null &&
+        preferences?.getBool('migratedStrictFindProcess') != true) {
+      var patch = selected.patchClashConfig;
+      if (patch.findProcessMode == FindProcessMode.always) {
+        patch = patch.copyWith(findProcessMode: FindProcessMode.strict);
+      }
+      if (patch.tun.device == 'Bettbox' || patch.tun.device == 'BettboxDev') {
+        patch = patch.copyWith(
+          tun: patch.tun.copyWith(device: tunDeviceName),
+        );
+      }
+      if (!identical(patch, selected.patchClashConfig)) {
+        selected = selected.copyWith(patchClashConfig: patch);
+        await saveConfig(selected);
+      }
+      await preferences?.setBool('migratedStrictFindProcess', true);
+    }
+
     if (selected != null) {
       await _syncFlag(
         preferences,

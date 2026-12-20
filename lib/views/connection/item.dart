@@ -110,11 +110,16 @@ class TrackerInfoItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
+    // In strict mode only rule-matched connections carry process info;
+    // showing a blank icon for the rest looks like a bug, so only render
+    // the icon when the process is known (always mode fills it in).
     final value = ref.watch(
       patchClashConfigProvider.select(
         (state) => state.findProcessMode != FindProcessMode.off,
       ),
-    );
+    ) &&
+        (trackerInfo.metadata.process.isNotEmpty ||
+            trackerInfo.metadata.processPath.isNotEmpty);
     final alphaFactor = dimmed ? 0.6 : 1.0;
     final onSurface = context.colorScheme.onSurface;
     final onSurfaceVariant = context.colorScheme.onSurfaceVariant;

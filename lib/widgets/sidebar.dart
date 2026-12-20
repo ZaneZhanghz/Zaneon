@@ -319,34 +319,15 @@ class AppSidebarContainer extends ConsumerWidget {
         ? 148.0
         : math.max(156.0, (requiredWidth + 8.0).ceilToDouble());
     if (system.isMacOS) return itemsWidth;
-    final brandPainter = TextPainter(
-      text: TextSpan(
-        text: AppIdentity.displayName,
-        style: _brandTextStyle(context),
-      ),
-      textDirection: direction,
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout();
+    // Clean gold wordmark (712x193) at 26dp tall is ~96dp wide.
+    const brandWidth = 96.0;
     final headerWidth =
         14.0 +
-        brandPainter.width +
+        brandWidth +
         8.0 +
         28.0 +
         (system.isDesktop ? 10.0 : _sidebarToggleTouchSlack);
-    brandPainter.dispose();
     return math.max(itemsWidth, headerWidth.ceilToDouble());
-  }
-
-  TextStyle? _brandTextStyle(BuildContext context) {
-    return context.textTheme.titleMedium?.copyWith(
-      fontFamily: 'Sacramento',
-      fontWeight: FontWeight.w400,
-      fontSize: 26,
-      height: 1.0,
-      letterSpacing: 0.3,
-      color: context.colorScheme.primary,
-    );
   }
 
   Widget _buildBackground({
@@ -439,11 +420,11 @@ class AppSidebarContainer extends ConsumerWidget {
                       ? const SizedBox.shrink()
                       : Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: Text(
-                            AppIdentity.displayName,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: _brandTextStyle(context),
+                          child: Image.asset(
+                            'assets/images/wordmark.png',
+                            height: 26,
+                            fit: BoxFit.contain,
+                            semanticLabel: AppIdentity.displayName,
                           ),
                         ),
                 ),

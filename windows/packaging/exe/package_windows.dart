@@ -80,12 +80,12 @@ void main(List<String> arguments) async {
       ? 'BettboxDevHelperService.exe'
       : 'BettboxHelperService.exe';
   final helperServiceName = isDev
-      ? 'BettboxDevHelperService'
-      : 'BettboxHelperService';
+      ? 'ZaneonDevHelperService'
+      : 'ZaneonHelperService';
   final helperPipeName = isDev
-      ? r'\\.\pipe\BettboxDev.Helper'
-      : r'\\.\pipe\Bettbox.Helper';
-  final taskName = isDev ? 'Bettbox Dev' : 'Bettbox';
+      ? r'\\.\pipe\ZaneonDev.Helper'
+      : r'\\.\pipe\Zaneon.Helper';
+  final taskName = isDev ? 'Zaneon Dev' : 'Zaneon';
 
   // Format locales - resolve file paths to absolute to avoid Inno Setup relative path issues
   final packagingDir = path.absolute('windows/packaging/exe');

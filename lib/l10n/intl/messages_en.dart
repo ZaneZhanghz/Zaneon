@@ -1116,7 +1116,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "findProcessStrict": MessageLookupByLibrary.simpleMessage("On Demand"),
     "findProcessStrictDesc": MessageLookupByLibrary.simpleMessage(
-      "Only on when process rules exist, smarter",
+      "Only look up processes when process rules exist; connection list shows no app icons",
     ),
     "flagged": MessageLookupByLibrary.simpleMessage("Flagged"),
     "fluctuation": MessageLookupByLibrary.simpleMessage("High"),

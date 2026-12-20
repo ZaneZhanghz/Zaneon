@@ -101,15 +101,11 @@ class AboutView extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            appName,
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(
-                                  fontFamily: 'Sacramento',
-                                  fontSize: 40,
-                                  height: 1.0,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
+                          Image.asset(
+                            'assets/images/wordmark.png',
+                            height: 36,
+                            fit: BoxFit.contain,
+                            semanticLabel: appName,
                           ),
                           Row(
                             mainAxisSize: MainAxisSize.min,

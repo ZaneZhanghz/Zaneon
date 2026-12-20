@@ -161,9 +161,9 @@ begin
   if (PipeName = '') or (Pos('{' + '{', PipeName) > 0) then
   begin
     if Pos('Dev', ServiceName) > 0 then
-      PipeName := '\\.\pipe\BettboxDev.Helper'
+      PipeName := '\\.\pipe\ZaneonDev.Helper'
     else
-      PipeName := '\\.\pipe\Bettbox.Helper';
+      PipeName := '\\.\pipe\Zaneon.Helper';
   end;
   HelperPath := ExpandConstant('{app}\{{HELPER_EXECUTABLE_NAME}}');
   

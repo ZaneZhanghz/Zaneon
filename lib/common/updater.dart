@@ -58,7 +58,11 @@ open "\$3"
       'https://github.com/$repository/releases/tag/$tagName';
 
   String assetName(String tagName) {
-    final version = tagName.startsWith('v') ? tagName.substring(1) : tagName;
+    var version = tagName.startsWith('v') ? tagName.substring(1) : tagName;
+    // Release assets are named from the pubspec version (no -pre suffix),
+    // while tags carry it: Zaneon-0.1.2-..., not Zaneon-0.1.2-pre-...
+    final dash = version.indexOf('-');
+    if (dash > 0) version = version.substring(0, dash);
     return 'Zaneon-$version-$_assetSuffix';
   }
 

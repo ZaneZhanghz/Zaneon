@@ -859,7 +859,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "findProcessStrict": MessageLookupByLibrary.simpleMessage("按需开启"),
     "findProcessStrictDesc": MessageLookupByLibrary.simpleMessage(
-      "仅在有相关进程规则时开启，更智能",
+      "仅在有相关进程规则时开启，更省电；连接列表不显示应用图标",
     ),
     "flagged": MessageLookupByLibrary.simpleMessage("已标记"),
     "fluctuation": MessageLookupByLibrary.simpleMessage("高延迟"),

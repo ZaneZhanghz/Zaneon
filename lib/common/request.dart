@@ -379,32 +379,36 @@ class Request {
 
   Future<Map<String, dynamic>?> checkForUpdate() async {
     try {
-      final t = DateTime.now().millisecondsSinceEpoch;
+      // releases/latest excludes prereleases; the pre channel must read
+      // the releases list and consider prerelease entries too.
       final response = await _dio.get(
-        'https://github.com/$repository/releases/latest?t=$t',
+        'https://api.github.com/repos/$repository/releases?per_page=10',
         options: Options(
-          followRedirects: false,
-          validateStatus: (status) =>
-              status != null && status >= 300 && status < 400,
+          headers: {'Accept': 'application/vnd.github+json'},
+          responseType: ResponseType.json,
         ),
       );
-      final location = response.headers['location']?.firstOrNull;
-      if (location != null && location.contains('/releases/tag/')) {
-        final remoteVersion = location.split('/').last.trim();
-        if (remoteVersion.isNotEmpty) {
-          final version = globalState.packageInfo.version;
-          final compared = utils.compareVersions(
-            remoteVersion.replaceAll('v', ''),
-            version,
-          );
-          final hasUpdate =
-              compared > 0 || (compared == 0 && globalState.isPreRelease);
-          if (!hasUpdate) return null;
-          return {
-            'tag_name': remoteVersion,
-            'html_url': 'https://github.com/$repository/releases/latest',
-          };
-        }
+      final data = response.data;
+      if (data is! List) return null;
+      final version = globalState.packageInfo.version;
+      for (final entry in data) {
+        if (entry is! Map) continue;
+        if (entry['draft'] == true) continue;
+        final isPrerelease = entry['prerelease'] == true;
+        if (isPrerelease && !globalState.isPre) continue;
+        final tag = (entry['tag_name'] as String?)?.trim() ?? '';
+        if (tag.isEmpty) continue;
+        final compared = utils.compareVersions(tag, version);
+        final hasUpdate =
+            compared > 0 ||
+            (compared == 0 && !isPrerelease && globalState.isPreRelease);
+        if (!hasUpdate) return null;
+        return {
+          'tag_name': tag,
+          'html_url':
+              entry['html_url'] as String? ??
+              'https://github.com/$repository/releases/tag/$tag',
+        };
       }
     } catch (e) {
       commonPrint.warn('Check failed: ${e.formatErrorLog}', module: 'Update');

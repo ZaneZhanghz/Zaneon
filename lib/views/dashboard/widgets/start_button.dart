@@ -537,16 +537,16 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
                             ),
                           ),
                         ),
-                        // Dot sits on the logo's own dot (upper right of
-                        // the NN, center ~94.8% x 43.8% of logo_nn.png):
-                        // image box is 38x26 centered in the 60dp key, so
-                        // dot center lands at (47, 28.4) -> right 9, top 24.
+                        // 5dp dot centered on the logo's own gold dot
+                        // (measured center 95.90% x 39.05% of logo_nn.png;
+                        // 38x26 image box centered in the 60dp key puts the
+                        // gold dot center at ~(47.4, 27.2)).
                         Positioned(
-                          right: 9,
-                          top: 24,
+                          right: 10.1,
+                          top: 24.7,
                           child: Container(
-                            width: 8,
-                            height: 8,
+                            width: 5,
+                            height: 5,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: dotColor,

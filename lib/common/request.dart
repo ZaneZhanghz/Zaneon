@@ -391,6 +391,9 @@ class Request {
       final data = response.data;
       if (data is! List) return null;
       final version = globalState.packageInfo.version;
+      Map? best;
+      String? bestTag;
+      var bestIsPrerelease = false;
       for (final entry in data) {
         if (entry is! Map) continue;
         if (entry['draft'] == true) continue;
@@ -398,18 +401,24 @@ class Request {
         if (isPrerelease && !globalState.isPre) continue;
         final tag = (entry['tag_name'] as String?)?.trim() ?? '';
         if (tag.isEmpty) continue;
-        final compared = utils.compareVersions(tag, version);
-        final hasUpdate =
-            compared > 0 ||
-            (compared == 0 && !isPrerelease && globalState.isPreRelease);
-        if (!hasUpdate) return null;
-        return {
-          'tag_name': tag,
-          'html_url':
-              entry['html_url'] as String? ??
-              'https://github.com/$repository/releases/tag/$tag',
-        };
+        if (bestTag == null || utils.compareVersions(tag, bestTag) > 0) {
+          best = entry;
+          bestTag = tag;
+          bestIsPrerelease = isPrerelease;
+        }
       }
+      if (best == null || bestTag == null) return null;
+      final compared = utils.compareVersions(bestTag, version);
+      final hasUpdate =
+          compared > 0 ||
+          (compared == 0 && !bestIsPrerelease && globalState.isPreRelease);
+      if (!hasUpdate) return null;
+      return {
+        'tag_name': bestTag,
+        'html_url':
+            best['html_url'] as String? ??
+            'https://github.com/$repository/releases/tag/$bestTag',
+      };
     } catch (e) {
       commonPrint.warn('Check failed: ${e.formatErrorLog}', module: 'Update');
     }

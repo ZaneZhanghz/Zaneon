@@ -182,11 +182,14 @@ class Preferences {
           tun: patch.tun.copyWith(device: tunDeviceName),
         );
       }
+      var migrated = true;
       if (!identical(patch, selected.patchClashConfig)) {
         selected = selected.copyWith(patchClashConfig: patch);
-        await saveConfig(selected);
+        migrated = await saveConfig(selected);
       }
-      await preferences?.setBool('migratedStrictFindProcess', true);
+      if (migrated) {
+        await preferences?.setBool('migratedStrictFindProcess', true);
+      }
     }
 
     if (selected != null) {

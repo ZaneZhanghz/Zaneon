@@ -12254,10 +12254,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Only on when process rules exist, smarter`
+  /// `Only look up processes when process rules exist; connection list shows no app icons`
   String get findProcessStrictDesc {
     return Intl.message(
-      'Only on when process rules exist, smarter',
+      'Only look up processes when process rules exist; connection list shows no app icons',
       name: 'findProcessStrictDesc',
       desc: '',
       args: [],

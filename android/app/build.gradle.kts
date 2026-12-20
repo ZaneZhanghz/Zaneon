@@ -15,7 +15,8 @@ val mKeyAlias: String? = localProperties.getProperty("keyAlias")
 val mKeyPassword: String? = localProperties.getProperty("keyPassword")
 val isRelease = mStoreFile.exists() && mStorePassword != null && mKeyAlias != null && mKeyPassword != null
 val wantsReleaseBuild = gradle.startParameter.taskNames.any {
-    it.contains("Release", ignoreCase = true)
+    val task = it.substringAfterLast(':').lowercase()
+    task.contains("release") || task in setOf("assemble", "bundle", "build")
 }
 if (wantsReleaseBuild && !isRelease) {
     throw GradleException(

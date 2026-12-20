@@ -77,7 +77,12 @@ class GlobalState {
   /// already carries the -pre suffix, so strip it before appending once.
   String get displayVersion {
     final base = packageInfo.version.replaceAll(RegExp(r'(-pre)+$'), '');
-    return isPre ? '$base-pre' : base;
+    final version = isPre ? '$base-pre' : base;
+    // Distinguish Android build flavors next to the version.
+    if (Platform.isAndroid) {
+      return '$version · ${AppIdentity.isStandard ? 'standard' : 'lite'}';
+    }
+    return version;
   }
   String? coreSHA256;
   late PackageInfo packageInfo;

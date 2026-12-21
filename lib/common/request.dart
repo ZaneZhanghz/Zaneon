@@ -390,7 +390,7 @@ class Request {
       final data = response.data;
       if (data is! List) return null;
       final version = globalState.packageInfo.version;
-      Map? best;
+      Map<dynamic, dynamic>? best;
       String? bestTag;
       var bestIsPrerelease = false;
       for (final entry in data) {

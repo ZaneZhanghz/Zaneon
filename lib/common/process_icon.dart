@@ -36,6 +36,19 @@ class ProcessIcon {
 
   Future<Uint8List?> get(String path) async {
     if (path.isEmpty) return null;
+    // Windows/macOS extract the icon from the file itself, so a path
+    // that no longer exists can only fail; return early instead of
+    // queueing the extraction. Linux looks the basename up in the
+    // desktop-entry index, where the executable path need not exist,
+    // so it is exempt. On macOS the bundle is the extraction target
+    // (this also covers the WebKit-to-Safari mapping in _macBundle).
+    if (system.isWindows || system.isMacOS) {
+      final target = system.isMacOS ? _macBundle(path) : path;
+      if (FileSystemEntity.typeSync(target) ==
+          FileSystemEntityType.notFound) {
+        return null;
+      }
+    }
     final task = _tail.then((_) => _load(path));
     _tail = task.then((_) {}, onError: (_) {});
     return task;

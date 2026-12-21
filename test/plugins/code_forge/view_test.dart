@@ -11,14 +11,14 @@ import 'package:re_highlight/styles/atom-one-light.dart';
 import 'support.dart';
 
 void main() {
-  setUpAll(initEditorNative);
-  group('lifecycle', _lifecycle);
-  group('caret scroll', _caretScroll);
-  group('hit test', _hitTest);
-  group('multi touch', _multiTouch);
-  group('folding', _folding);
-  group('theme', _theme);
-  group('painting', _painting);
+  setUpEditorNative();
+  group('lifecycle', _lifecycle, skip: editorNativeSkipReason);
+  group('caret scroll', _caretScroll, skip: editorNativeSkipReason);
+  group('hit test', _hitTest, skip: editorNativeSkipReason);
+  group('multi touch', _multiTouch, skip: editorNativeSkipReason);
+  group('folding', _folding, skip: editorNativeSkipReason);
+  group('theme', _theme, skip: editorNativeSkipReason);
+  group('painting', _painting, skip: editorNativeSkipReason);
 }
 
 void _lifecycle() {

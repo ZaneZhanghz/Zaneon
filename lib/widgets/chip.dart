@@ -233,19 +233,16 @@ class _ActionChipState extends State<_ActionChip> {
                   clipper: ShapeBorderClipper(shape: shape),
                   child: DecoratedBox(
                     decoration: border,
-                    child: DecoratedBox(
-                      decoration: border,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8 + density,
-                        ).add(shape.dimensions),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: _minContentHeight,
-                          ),
-                          child: content,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8 + density,
+                      ).add(shape.dimensions),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: _minContentHeight,
                         ),
+                        child: content,
                       ),
                     ),
                   ),

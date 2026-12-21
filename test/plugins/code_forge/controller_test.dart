@@ -9,18 +9,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 void main() {
-  setUpAll(initEditorNative);
-  group('editing', _editing);
-  group('indent', _indent);
-  group('comment', _comment);
-  group('block comment', _blockComment);
-  group('undo redo', _undoRedo);
-  group('ime selection', _imeSelection);
-  group('keyboard', _keyboard);
-  group('clipboard', _clipboard);
-  group('completion', _completion);
-  group('snippet', _snippet);
-  group('find', _find);
+  setUpEditorNative();
+  group('editing', _editing, skip: editorNativeSkipReason);
+  group('indent', _indent, skip: editorNativeSkipReason);
+  group('comment', _comment, skip: editorNativeSkipReason);
+  group('block comment', _blockComment, skip: editorNativeSkipReason);
+  group('undo redo', _undoRedo, skip: editorNativeSkipReason);
+  group('ime selection', _imeSelection, skip: editorNativeSkipReason);
+  group('keyboard', _keyboard, skip: editorNativeSkipReason);
+  group('clipboard', _clipboard, skip: editorNativeSkipReason);
+  group('completion', _completion, skip: editorNativeSkipReason);
+  group('snippet', _snippet, skip: editorNativeSkipReason);
+  group('find', _find, skip: editorNativeSkipReason);
 }
 
 const _document = 'proxies:\n  - name: a\n    port: 80\nrules:\n  - MATCH,a';

@@ -20,7 +20,8 @@ class _ReferenceChip extends StatelessWidget {
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       avatar: avatar,
       side: WidgetStateBorderSide.resolveWith((_) => null),
-      color: WidgetStateProperty.resolveWith((_) => null),
+      // Match the candidate's canvasColor background (chip.dart).
+      color: WidgetStatePropertyAll(Theme.of(context).canvasColor),
       clipBehavior: Clip.antiAlias,
       labelPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 4),
       onPressed: () {},

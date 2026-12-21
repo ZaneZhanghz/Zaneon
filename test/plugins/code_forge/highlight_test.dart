@@ -369,7 +369,7 @@ String _randomJavascriptLine(Random random) {
 }
 
 void main() {
-  setUpAll(initEditorNative);
+  setUpEditorNative();
 
   test('JavaScript lines get the scopes re_highlight gives them', () {
     const lines = [
@@ -392,7 +392,7 @@ void main() {
       _expectSame(line, 'javascript');
     }
     expect(_left, 0);
-  });
+  }, skip: editorNativeSkipReason);
 
   test('random JavaScript lines get the scopes re_highlight gives them', () {
     final random = Random(20261012);
@@ -403,7 +403,7 @@ void main() {
     }
     printOnFailure('left to re_highlight: $_left of $count');
     expect(_left, lessThan(count ~/ 50));
-  });
+  }, skip: editorNativeSkipReason);
 
   test('the lines of given scripts get the scopes re_highlight gives them', () {
     final paths = Platform.environment['HIGHLIGHT_SCRIPTS'];
@@ -417,7 +417,7 @@ void main() {
       }
     }
     expect(_left, lessThan(total ~/ 100 + 1));
-  });
+  }, skip: editorNativeSkipReason);
 
   test('YAML lines get the scopes re_highlight gives them', () {
     const lines = [
@@ -441,7 +441,7 @@ void main() {
       '<%= ruby %> after',
     ];
     lines.forEach(_expectSame);
-  });
+  }, skip: editorNativeSkipReason);
 
   test('random lines get the scopes re_highlight gives them', () {
     final random = Random(20261012);
@@ -449,7 +449,7 @@ void main() {
     for (var i = 0; i < count; i++) {
       _expectSame(_randomLine(random));
     }
-  });
+  }, skip: editorNativeSkipReason);
 
   test('the lines of given files get the scopes re_highlight gives them', () {
     final paths = Platform.environment['HIGHLIGHT_FILES'];
@@ -457,5 +457,5 @@ void main() {
     for (final path in paths.split(':')) {
       File(path).readAsStringSync().split('\n').toSet().forEach(_expectSame);
     }
-  });
+  }, skip: editorNativeSkipReason);
 }

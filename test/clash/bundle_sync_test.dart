@@ -10,6 +10,19 @@ import 'package:package_info_plus/package_info_plus.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // The packaged bundle is generated outside the repo, so it is absent in
+  // CI; visibly skip there instead of failing to load the asset in setUp.
+  // The tests run automatically once the asset file is present.
+  final bundleSkipReason =
+      File('assets/data/$bundleMRSFileName').existsSync()
+          ? null
+          : 'Packaged bundle asset assets/data/$bundleMRSFileName not found; '
+                'these tests run automatically once the asset is present.';
+  if (bundleSkipReason != null) {
+    // ignore: avoid_print
+    print('Skipping bundle sync tests: $bundleSkipReason');
+  }
+
   late Directory home;
   late File bundle;
   late File version;
@@ -42,7 +55,7 @@ void main() {
 
     expect(await bundle.length(), bundledLength);
     expect(await version.readAsString(), '1.0.0+1');
-  });
+  }, skip: bundleSkipReason);
 
   test('keeps a bundle the user updated within the same version', () async {
     await ClashCore.syncBundleMRS(home.path);
@@ -51,7 +64,7 @@ void main() {
     await ClashCore.syncBundleMRS(home.path);
 
     expect(await bundle.readAsString(), 'downloaded');
-  });
+  }, skip: bundleSkipReason);
 
   test('replaces the bundle after an app upgrade', () async {
     await ClashCore.syncBundleMRS(home.path);
@@ -62,7 +75,7 @@ void main() {
 
     expect(await bundle.length(), bundledLength);
     expect(await version.readAsString(), '1.0.1+2');
-  });
+  }, skip: bundleSkipReason);
 
   test('replaces a bundle left by a version without a marker', () async {
     await bundle.writeAsString('legacy');
@@ -75,5 +88,5 @@ void main() {
       home.listSync().where((entity) => entity.path.endsWith('.tmp')),
       isEmpty,
     );
-  });
+  }, skip: bundleSkipReason);
 }

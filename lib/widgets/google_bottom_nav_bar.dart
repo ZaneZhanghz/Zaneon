@@ -465,17 +465,22 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                     ),
                     child: WallpaperPatch(
                       radius: barHeight / 2,
-                      child: Container(
+                      child: SizedBox(
                         height: barHeight,
-                        decoration: ShapeDecoration(
-                          color: navColor,
-                          shape: barShape.copyWith(
-                            side: opacity == null || opacity == 1
-                                ? const BorderSide(color: Colors.transparent)
-                                : WallpaperScope.borderSideOf(colorScheme),
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: navColor,
+                            shape: barShape.copyWith(
+                              side: opacity == null || opacity == 1
+                                  ? const BorderSide(color: Colors.transparent)
+                                  : WallpaperScope.borderSideOf(colorScheme),
+                            ),
                           ),
-                        ),
-                        child: Stack(
+                          // DecoratedBox (unlike Container) does not inset
+                          // its child by the decoration's border width, so
+                          // the stack keeps the full barHeight and the
+                          // center key is not shifted down by 1px.
+                          child: Stack(
                           alignment: Alignment.centerLeft,
                           // The center key protrudes above the dock; the
                           // headroom reserved by the outer padding keeps it
@@ -679,6 +684,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                 ),
                               ),
                           ],
+                          ),
                         ),
                       ),
                     ),

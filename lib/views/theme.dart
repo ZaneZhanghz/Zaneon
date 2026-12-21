@@ -263,7 +263,6 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
       ),
     );
     final primaryColors = <int?>[...rawPrimaryColors];
-    final isDynamic = false;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,11 +274,9 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
           actions: [
             FilledButton(
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              onPressed: isDynamic ? null : _handleChangeSchemeVariant,
+              onPressed: _handleChangeSchemeVariant,
               child: Text(
-                isDynamic
-                    ? appLocalizations.dynamicColor
-                    : Intl.message('${schemeVariant.name}Scheme'),
+                Intl.message('${schemeVariant.name}Scheme'),
               ),
             ),
             if (!isEquals)

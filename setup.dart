@@ -520,22 +520,31 @@ class Build {
     }
   }
 
+  // Pinned 2026-12-21 against the upstream `latest` release assets
+  // (bett-rules publishes only a moving `latest` tag, updated daily).
+  // A hash mismatch fails the build closed: upstream has published new
+  // assets, so refresh these pins deliberately before packaging instead
+  // of silently shipping unverified bytes.
   static const List<AssetDownloadItem> assetDownloadItems = [
     AssetDownloadItem(
       url: 'https://github.com/appshubcc/bett-rules/releases/download/latest/geosite.dat',
       fileName: 'GeoSite.dat',
+      sha256: '7daaa3cfec965ae8f027b6da9a6cfc76a8f80394fbe6cd200268c05b6f78900e',
     ),
     AssetDownloadItem(
       url: 'https://github.com/appshubcc/bett-rules/releases/download/latest/geoip.metadb',
       fileName: 'geoip.metadb',
+      sha256: '29fbabcf023169f074e8f27b5d6cfaabd9a48d60dc30efab363a984de264b536',
     ),
     AssetDownloadItem(
       url: 'https://github.com/appshubcc/bett-rules/releases/download/latest/GeoLite2-ASN-lite.mmdb',
       fileName: 'ASN.mmdb',
+      sha256: '1e8bf77fff9bbc4e1a599e9283bbb5e873fc8e364846905994c1f34f8d3c8af1',
     ),
     AssetDownloadItem(
       url: 'https://github.com/appshubcc/bett-rules/releases/download/latest/BundleMRS.7z',
       fileName: 'BundleMRS.7z',
+      sha256: '3c3be02149a0207a55664c4b753fdbefbbca3bf287ce3e38676e892fafc0fdeb',
     ),
   ];
 
@@ -566,9 +575,20 @@ class Build {
 
       if (shouldDownload) {
         print('Downloading ${item.fileName} from ${item.url} ...');
-        await _downloadAsset(item.url, targetFile.path);
+        await _downloadAsset(item, targetFile.path);
         print('Downloaded ${item.fileName} successfully.');
       } else {
+        // Cache hits are verified against the pin too: a stale or
+        // tampered cached file must fail closed, not ship silently.
+        final cachedSha256 = await calcSha256(targetFile.path);
+        if (cachedSha256 != item.sha256) {
+          throw StateError(
+            'SHA256 mismatch for cached ${item.fileName}: pinned '
+            '${item.sha256}, cached $cachedSha256. Delete the cached '
+            'file or refresh the pin in assetDownloadItems deliberately '
+            'before packaging.',
+          );
+        }
         final ageHours = now.difference(targetFile.lastModifiedSync()).inHours;
         print('${item.fileName} is up to date (${ageHours}h < 48h).');
       }
@@ -635,10 +655,11 @@ class Build {
   }
 
   static Future<void> _downloadAsset(
-    String url,
+    AssetDownloadItem item,
     String destinationPath, {
     int maxRetries = 3,
   }) async {
+    final url = item.url;
     final tempPath = '$destinationPath.tmp';
     final tempFile = File(tempPath);
     if (tempFile.existsSync()) {
@@ -664,6 +685,16 @@ class Build {
         await sink.flush();
         await sink.close();
 
+        final actualSha256 = await calcSha256(tempPath);
+        if (actualSha256 != item.sha256) {
+          throw StateError(
+            'SHA256 mismatch for ${item.fileName}: pinned ${item.sha256}, '
+            'downloaded $actualSha256. Upstream `latest` has likely '
+            'published new assets; refresh the pin in assetDownloadItems '
+            'deliberately before packaging.',
+          );
+        }
+
         final destinationFile = File(destinationPath);
         if (destinationFile.existsSync()) {
           destinationFile.deleteSync();
@@ -677,7 +708,7 @@ class Build {
             tempFile.deleteSync();
           } catch (_) {}
         }
-        if (attempt == maxRetries) {
+        if (e is StateError || attempt == maxRetries) {
           rethrow;
         }
         print('Download failed ($e), retrying ($attempt/$maxRetries)...');
@@ -692,8 +723,13 @@ class Build {
 class AssetDownloadItem {
   final String url;
   final String fileName;
+  final String sha256;
 
-  const AssetDownloadItem({required this.url, required this.fileName});
+  const AssetDownloadItem({
+    required this.url,
+    required this.fileName,
+    required this.sha256,
+  });
 }
 
 class BuildCommand extends Command<void> {

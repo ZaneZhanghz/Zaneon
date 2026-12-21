@@ -138,7 +138,10 @@ Future<_ProfileNodesResult> _loadProfileNodes(Profile profile) async {
     return await future;
   } finally {
     if (identical(_profileNodesInFlight[key], future)) {
-      _profileNodesInFlight.remove(key);
+      // The future was already awaited above; removing it only drops
+      // the in-flight bookkeeping entry.
+      final removed = _profileNodesInFlight.remove(key);
+      if (removed != null) unawaited(removed);
     }
   }
 }
@@ -234,7 +237,7 @@ class _TreeExpandSectionState extends State<_TreeExpandSection>
   Widget build(BuildContext context) {
     return SizeTransition(
       sizeFactor: _animation,
-      axisAlignment: -1,
+      alignment: Alignment.topCenter,
       child: _everExpanded
           ? widget.builder(context)
           : const SizedBox(width: double.infinity, height: 0),
@@ -272,7 +275,7 @@ class _ProfileNodeTreeState extends State<_ProfileNodeTree> {
     if (bundle == null) return [widget.profile];
     return [
       for (final member in bundle.members)
-        if (widget.profiles.getProfile(member.id) case final target?) target,
+        ?widget.profiles.getProfile(member.id),
     ];
   }
 

@@ -4,6 +4,7 @@ import 'package:bett_box/common/common.dart';
 import 'package:bett_box/providers/config.dart';
 import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/widgets.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,6 +24,18 @@ class AboutView extends StatelessWidget {
         data: data,
         handleError: true,
       ),
+    );
+  }
+
+  Future<void> _showLicenses() async {
+    final notices = await rootBundle.loadString(
+      'assets/fonts/THIRD_PARTY_NOTICES.md',
+    );
+    await globalState.showMessage(
+      title: '开源许可',
+      message: TextSpan(text: notices),
+      cancelable: false,
+      copyText: notices,
     );
   }
 
@@ -59,6 +72,16 @@ class AboutView extends StatelessWidget {
         title: 'Mihomo',
         icon: Icons.memory,
         onTap: () => globalState.openUrl('https://github.com/MetaCubeX/mihomo'),
+      ),
+      // Font licenses: HarmonyOS Sans requires a prominent in-software
+      // notice, Twemoji (CC BY 4.0) requires attribution. Read the
+      // bundled asset so the notice works offline instead of jumping
+      // to GitHub.
+      _LinkTile(
+        title: '开源许可',
+        icon: Icons.description,
+        external: false,
+        onTap: () => unawaited(_showLicenses()),
       ),
     ];
     return generateSection(

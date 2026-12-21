@@ -578,6 +578,17 @@ class Build {
         await _downloadAsset(item, targetFile.path);
         print('Downloaded ${item.fileName} successfully.');
       } else {
+        // Cache hits are verified against the pin too: a stale or
+        // tampered cached file must fail closed, not ship silently.
+        final cachedSha256 = await calcSha256(targetFile.path);
+        if (cachedSha256 != item.sha256) {
+          throw StateError(
+            'SHA256 mismatch for cached ${item.fileName}: pinned '
+            '${item.sha256}, cached $cachedSha256. Delete the cached '
+            'file or refresh the pin in assetDownloadItems deliberately '
+            'before packaging.',
+          );
+        }
         final ageHours = now.difference(targetFile.lastModifiedSync()).inHours;
         print('${item.fileName} is up to date (${ageHours}h < 48h).');
       }

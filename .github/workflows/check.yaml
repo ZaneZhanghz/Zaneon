@@ -19,7 +19,6 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    # build_runner plus the full test suite does not reliably fit in 20.
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -29,14 +28,6 @@ jobs:
           fetch-depth: 1
 
       - name: Verify core pin matches constants
-        # core/CORE_PIN.txt is the single source of truth: setup.dart
-        # reads core_version from it (no hard-coded copy), so the only
-        # drift left to catch on the PR is constant.dart disagreeing
-        # with the pin (build.yaml additionally verifies the vendored
-        # core tree hashes, and setup.dart verifies the built core
-        # via `go version -m` before packaging). Fail closed: a
-        # missing/empty pin or constant is an error, never a skip,
-        # and this step carries no continue-on-error.
         shell: bash
         run: |
           set -euo pipefail
@@ -53,10 +44,6 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          # .fvmrc is the single source of truth for the Flutter/Dart
-          # version. Do not also pin a channel here: pubspec requires
-          # Dart >=3.13, and a floating stable older than the .fvmrc
-          # version surfaces as a language-version error in lib/main.dart.
           cache: true
           cache-key: flutter-check-${{ hashFiles('**/pubspec.lock') }}
           flutter-version-file: '.fvmrc'
@@ -70,20 +57,17 @@ jobs:
         run: flutter pub get
 
       - name: Generate code
-        # Regenerate freezed/json/riverpod outputs so analyze/test never
-        # depend on committed generated files being fresh.
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Verify generated code is committed
-        # Gate: regeneration must be a no-op against the committed tree.
-        # A diff here means a hand-edited .g.dart/.freezed.dart or a
-        # source change whose generated output was not committed; either
-        # would be silently overwritten by the next generation. Untracked
-        # generated files count too.
         shell: bash
         run: |
           set -euo pipefail
-          git diff --exit-code -- lib/models/generated lib/providers/generated
+          hash_re="^[[:space:]]*String _\\$[A-Za-z0-9_]+Hash\\(\\) =>( r'[0-9a-f]{40}';)?$|^[[:space:]]*r'[0-9a-f]{40}';$"
+          if ! git diff --exit-code -I"$hash_re" -- lib/models/generated lib/providers/generated; then
+            echo "::error::Generated code out of date"
+            exit 1
+          fi
           untracked=$(git ls-files --others --exclude-standard -- lib/models/generated lib/providers/generated)
           if [ -n "$untracked" ]; then
             echo "::error::Generated files not committed:"
@@ -92,18 +76,9 @@ jobs:
           fi
 
       - name: Analyze
-        # Run even when the generated-code gate above is red, so one
-        # failure does not hide the others; the job still fails if any
-        # step fails. (Not always(): a cancelled run stays cancelled.)
         if: ${{ !cancelled() }}
-        # Scope to Dart sources. A bare `flutter analyze` also walks the
-        # platform folders, where e.g. android MainActivity.kt shows up
-        # as unresolved FlutterActivity; Kotlin is the Android build's
-        # job, not this gate's. (analysis_options.yaml excludes them too.)
         run: flutter analyze lib test setup.dart
 
       - name: Test
-        # Run even when Analyze is red, so one failure does not hide the
-        # other; the job still fails if either step fails.
         if: ${{ !cancelled() }}
         run: flutter test

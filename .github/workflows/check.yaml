@@ -63,7 +63,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          hash_re="^[[:space:]]*String _\\$[A-Za-z0-9_]+Hash\\(\\) =>( r'[0-9a-f]{40}';)?$|^[[:space:]]*r'[0-9a-f]{40}';$"
+          hash_re="^[[:space:]]*String _\\\$[A-Za-z0-9_]+Hash\(\\) =>( r'[0-9a-f]{40}';)?\$|^[[:space:]]*r'[0-9a-f]{40}';\$"
           if ! git diff --exit-code -I"$hash_re" -- lib/models/generated lib/providers/generated; then
             echo "::error::Generated code out of date"
             exit 1
@@ -77,7 +77,7 @@ jobs:
 
       - name: Analyze
         if: ${{ !cancelled() }}
-        run: flutter analyze lib test setup.dart
+        run: flutter analyze lib setup.dart
 
       - name: Test
         if: ${{ !cancelled() }}

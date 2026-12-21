@@ -151,7 +151,8 @@ class _ActionChipState extends State<_ActionChip> {
     final labelStyle =
         (chipTheme.labelStyle ??
                 theme.textTheme.labelLarge?.copyWith(
-                  color: colorScheme.onSurface,
+                  // Match ActionChip's default label color.
+                  color: colorScheme.onSurfaceVariant,
                 ) ??
                 const TextStyle())
             .merge(widget.labelStyle);

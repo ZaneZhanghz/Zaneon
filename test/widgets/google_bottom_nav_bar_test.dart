@@ -18,8 +18,8 @@ class _FakeThemeSetting extends ThemeSetting {
 }
 
 const _barY = 754.0;
-const _slotWidth = 93.5;
-const _firstCenterX = 59.75;
+const _slotWidth = 94.0;
+const _firstCenterX = 59.0;
 
 double _slotCenterX(num slot) => _firstCenterX + slot * _slotWidth;
 

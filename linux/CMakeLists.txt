@@ -141,9 +141,9 @@ install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
 # libclash.so
 set(CLASH_DIR "../libclash/linux")
 if(_app_dev_found GREATER -1)
-  set(CORE_PATH "${CLASH_DIR}/BettboxDevCore")
+  set(CORE_PATH "${CLASH_DIR}/ZaneonDevCore")
 else()
-  set(CORE_PATH "${CLASH_DIR}/BettboxCore")
+  set(CORE_PATH "${CLASH_DIR}/ZaneonCore")
 endif()
 install(PROGRAMS "${CORE_PATH}" DESTINATION "${BUILD_BUNDLE_DIR}"
   COMPONENT Runtime)

@@ -399,11 +399,41 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               textBaseline: TextBaseline.alphabetic,
               children: [
                 // v0.1.0 clean gold wordmark (no PROXY CLIENT subline).
-                Image.asset(
-                  'assets/images/wordmark.png',
-                  height: 30,
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Zaneon',
+                // Static gold spotlight behind the signature: a radial
+                // gradient only, no animation, no blur shader. The
+                // overflow stack keeps the title row layout untouched.
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: -14,
+                      right: -14,
+                      top: -8,
+                      bottom: -8,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: Alignment.center,
+                            radius: 0.85,
+                            colors: [
+                              Color(
+                                defaultPrimaryColor,
+                              ).withValues(alpha: isDark ? 0.22 : 0.16),
+                              Color(
+                                defaultPrimaryColor,
+                              ).withValues(alpha: 0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Image.asset(
+                      'assets/images/wordmark.png',
+                      height: 30,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Zaneon',
+                    ),
+                  ],
                 ),
                 if (globalState.isPre) ...[
                   const SizedBox(width: 7),

@@ -271,7 +271,16 @@ Future<void> _testProxyDelays(
                 (await results)[target] ??
                 Delay(name: target.name, url: target.url, value: -1);
             if (epoch == delayTestCoordinator.epoch) {
-              appController.setDelay(delay);
+              // Results stream in one by one via the core's onDelays
+              // push (clash_manager setDelay per node, each pill watches
+              // only its own delay). Skip the duplicate final write for
+              // values already streamed, so finishing a batch does not
+              // rebuild the whole group at once.
+              final streamed =
+                  globalState.appState.delayMap[delay.url]?[delay.name];
+              if (streamed != delay.value) {
+                appController.setDelay(delay);
+              }
             }
             return delay;
           }),

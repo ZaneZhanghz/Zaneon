@@ -173,11 +173,43 @@ extension AppControllerProfiles on AppController {
     _ref.read(localNetworkProvider.notifier).value = info;
   }
 
+  void beginProfileEdit(String id) => _editingProfileIds.add(id);
+
+  void endProfileEdit(String id) => _editingProfileIds.remove(id);
+
+  bool isProfileEditing(String id) => _editingProfileIds.contains(id);
+
   Future<void> updateProfile(
     Profile profile, {
     bool validate = true,
     bool applyUnchanged = true,
+    // Only the edit view's own save path may force an update for a
+    // profile registered as being edited; every other caller (auto
+    // update, manual refresh, bundle refresh) is deferred so unsaved
+    // edits are never overwritten.
+    bool force = false,
+    // Auto-update passes true: defer silently and retry next cycle.
+    // Manual refreshes notify the user why nothing happened.
+    bool silent = false,
   }) async {
+    if (!force && _editingProfileIds.contains(profile.id)) {
+      // Deferred, not dropped: lastUpdateDate stays untouched, so the
+      // next auto-update cycle retries once the editor is closed.
+      commonPrint.log(
+        'Skip updating ${profile.label ?? profile.id}: '
+        'profile is being edited, unsaved changes preserved',
+        module: 'Profile',
+      );
+      _ref
+          .read(profilesProvider.notifier)
+          .setProfile(profile.copyWith(isUpdating: false));
+      if (silent) return;
+      globalState.showNotifier(
+        '正在编辑该订阅，已跳过更新以保留未保存修改 / '
+        'Update skipped: profile is being edited',
+      );
+      return;
+    }
     if (_updatingProfileIds.contains(profile.id)) {
       _ref
           .read(profilesProvider.notifier)
@@ -201,9 +233,26 @@ extension AppControllerProfiles on AppController {
         rethrow;
       }
       commonPrint.log('Updated $name', module: 'Profile');
+      // Merge onto the latest stored profile instead of writing back
+      // the (possibly stale) snapshot the download started from, so
+      // metadata changed meanwhile (selection, override rules, label)
+      // is not clobbered. The edit view's forced save passes its
+      // unsaved fields in [profile] and keeps the full write-back.
+      final latest = force
+          ? null
+          : _ref.read(profilesProvider).getProfile(profile.id);
       _ref
           .read(profilesProvider.notifier)
-          .setProfile(newProfile.copyWith(isUpdating: false));
+          .setProfile(
+            latest == null
+                ? newProfile.copyWith(isUpdating: false)
+                : latest.copyWith(
+                    label: latest.label ?? newProfile.label,
+                    subscriptionInfo: newProfile.subscriptionInfo,
+                    lastUpdateDate: newProfile.lastUpdateDate,
+                    isUpdating: false,
+                  ),
+          );
       if (profile.id != _ref.read(currentProfileIdProvider)) return;
       if (modified != null && modified == await profile.profileLastModified) {
         return;
@@ -247,7 +296,12 @@ extension AppControllerProfiles on AppController {
     for (final profile in _ref.read(profilesProvider)) {
       if (!_isProfileUpdateNeeded(profile)) continue;
       try {
-        await updateProfile(profile, validate: false, applyUnchanged: false);
+        await updateProfile(
+          profile,
+          validate: false,
+          applyUnchanged: false,
+          silent: true,
+        );
       } catch (_) {}
     }
   }
@@ -261,7 +315,12 @@ extension AppControllerProfiles on AppController {
     if (profilesToUpdate.isNotEmpty) {
       for (final profile in profilesToUpdate) {
         try {
-          await updateProfile(profile, validate: false, applyUnchanged: false);
+          await updateProfile(
+            profile,
+            validate: false,
+            applyUnchanged: false,
+            silent: true,
+          );
         } catch (_) {}
         if (profilesToUpdate.length > 1) {
           await Future.delayed(const Duration(seconds: 2));

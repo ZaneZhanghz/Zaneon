@@ -29,8 +29,49 @@ class ProxiesView extends ConsumerStatefulWidget {
 class _ProxiesViewState extends ConsumerState<ProxiesView> {
   final GlobalKey<ProxiesTabViewState> _proxiesTabKey = GlobalKey();
   final GlobalKey<ProxiesListViewState> _proxiesListKey = GlobalKey();
+  final TextEditingController _searchController = TextEditingController();
   bool _hasProviders = false;
   bool _isTab = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Inline group/node search box, bound to the same [queryProvider]
+  /// the app-bar search writes, so both stay in sync.
+  Widget _buildSearchBox(BuildContext context) {
+    final query = ref.watch(queryProvider);
+    final colorScheme = context.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: TextField(
+        controller: _searchController,
+        onChanged: _onSearch,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: appLocalizations.search,
+          prefixIcon: const AppIcon(Icons.search, size: 20),
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: appLocalizations.cancel,
+                  onPressed: () => _onSearch(''),
+                  icon: const AppIcon(Icons.close, size: 18),
+                ),
+          filled: true,
+          fillColor: colorScheme.surfaceContainerLow,
+          isDense: true,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        ),
+      ),
+    );
+  }
 
   List<Widget> _buildActions() {
     final (autoStickyHeader, showHiddenItems, hideTimeoutProxies) = ref.watch(
@@ -236,6 +277,18 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
   @override
   void initState() {
     super.initState();
+    _searchController.text = ref.read(queryProvider);
+    // Keep the inline box in sync when the app-bar search (or the clear
+    // button) changes the query; typing here already matches, so this
+    // is a no-op for local edits.
+    ref.listenManual(queryProvider, (prev, next) {
+      if (_searchController.text != next) {
+        _searchController.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+      }
+    });
     ref.listenManual(providersProvider.select((state) => state.isNotEmpty), (
       prev,
       next,
@@ -299,10 +352,17 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
           label: appLocalizations.directModeNoProxy,
           icon: Icons.cloud_off_outlined,
         ),
-        true => switch (proxiesType) {
-          ProxiesType.tab => ProxiesTabView(key: _proxiesTabKey),
-          ProxiesType.list => ProxiesListView(key: _proxiesListKey),
-        },
+        true => Column(
+          children: [
+            _buildSearchBox(context),
+            Expanded(
+              child: switch (proxiesType) {
+                ProxiesType.tab => ProxiesTabView(key: _proxiesTabKey),
+                ProxiesType.list => ProxiesListView(key: _proxiesListKey),
+              },
+            ),
+          ],
+        ),
       },
     );
   }

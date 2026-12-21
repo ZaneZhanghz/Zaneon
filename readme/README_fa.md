@@ -1,15 +1,14 @@
 <div align="center">
 
-<h1>Bettbox</h1>
+<h1>Zaneon</h1>
+
+> **Zaneon is a fork of [Bettbox](https://github.com/appshubcc/Bettbox) (GPL-3.0)**, itself based on [FlClash](https://github.com/chen08209/FlClash) and powered by the [Mihomo](https://github.com/MetaCubeX/mihomo) core. All credit for the underlying work goes to the upstream projects; see [Acknowledgments](#acknowledgments).
 
 <p><strong>Another Better Network Toolbox</strong> — ابزار سبک و پرسرعت چندسکویی مسیریابی شبکه و اشکال‌زدایی DNS مبتنی بر Mihomo</p>
 
 <p>
-  <a href="https://github.com/appshubcc/Bettbox/releases/latest"><img src="https://img.shields.io/github/v/release/appshubcc/Bettbox?style=flat-square&label=Release&labelColor=1f2328&color=238636" alt="Latest Release" /></a>
+  <a href="https://github.com/ZaneZhanghz/Zaneon/releases/latest"><img src="https://img.shields.io/github/v/release/ZaneZhanghz/Zaneon?style=flat-square&label=Release&labelColor=1f2328&color=238636" alt="Latest Release" /></a>
   <a href="https://github.com/MetaCubeX/mihomo/releases/latest"><img src="https://img.shields.io/github/v/release/MetaCubeX/mihomo?style=flat-square&label=Mihomo&labelColor=1f2328&color=6e40c9" alt="Mihomo Core" /></a>
-  <a href="https://signpath.org/projects/bettbox/"><img src="https://img.shields.io/badge/Signing-SignPath-0969da?style=flat-square&labelColor=1f2328" alt="SignPath Code Signing" /></a>
-  <a href="https://t.me/bettbox_chat"><img src="https://img.shields.io/badge/Telegram-Chat-26A5E4?style=flat-square&labelColor=1f2328&logo=telegram&logoColor=white" alt="Telegram Chat" /></a>
-  <a href="https://t.me/appshub_channel"><img src="https://img.shields.io/badge/Telegram-Channel-26A5E4?style=flat-square&labelColor=1f2328&logo=telegram&logoColor=white" alt="Telegram Channel" /></a>
 </p>
 
 <p>
@@ -34,7 +33,7 @@
 
 <br />
 
-<img src="../snapshots/home.jpg" alt="پیش‌نمایش Bettbox در دسکتاپ و موبایل" width="100%" />
+<img src="../snapshots/home.jpg" alt="پیش‌نمایش Zaneon در دسکتاپ و موبایل" width="100%" />
 
 </div>
 
@@ -76,7 +75,6 @@
       <ul>
         <li>پشتیبانی بومی ARM64 در دسکتاپ، نسخه <code>Compatible</code> برای پردازنده‌های قدیمی‌تر و سازگاری کامل با Android TV همراه با ورود با کد QR</li>
         <li>همگام با شاخه اصلی هسته Mihomo و پشتیبانی از رمزنگاری Age؛ حداقل مجوزها در همه سکوها، بدون تبلیغات و بدون جمع‌آوری داده در پس‌زمینه</li>
-        <li>ساخت تمام‌خودکار و قابل ممیزی در CI/CD، تأییدشده توسط <a href="https://signpath.org/projects/bettbox/">SignPath</a> و دارای امضای دیجیتال در ویندوز</li>
       </ul>
     </td>
   </tr>
@@ -87,26 +85,17 @@
 <a id="download"></a>
 ## دانلود و نصب
 
-آخرین نسخه مناسب سیستم‌عامل خود را از **[GitHub Releases](https://github.com/appshubcc/Bettbox/releases/latest)** دریافت کنید:
+آخرین نسخه مناسب سیستم‌عامل خود را از **[GitHub Releases](https://github.com/ZaneZhanghz/Zaneon/releases/latest)** دریافت کنید:
 
 | پلتفرم | حداقل سیستم موردنیاز | معماری / نسخه | توضیحات |
 | :--- | :--- | :--- | :--- |
-| **Windows** | Windows 8.1+ | `x64` / `arm64` | امضای کد OV از SignPath، مدیریت خودکار دسترسی مدیر |
+| **Windows** | Windows 8.1+ | `x64` / `arm64` | مدیریت خودکار دسترسی مدیر |
 | **macOS** | macOS 12.0+ | `Apple Silicon` / `Intel` | فایل نصبی `.dmg` |
 | **Linux** | Kernel 5.4+ | `x64` / `arm64` | نسخه استاندارد و `Compatible` برای CPUهای قدیمی |
 | **Android** | Android 7.0+ | `ARMv8` / `ARMv7` / `x86_64` / `Universal` | برای دستگاه‌های جدید `ARMv8` پیشنهاد می‌شود |
 | **Android TV** | Android 7.0+ | `ARMv8` / `ARMv7` (32-bit) | سازگار کامل با کنترل تلویزیون |
 | **HarmonyOS NEXT** | — | فایل APK اندروید | اجرای پایدار از طریق [Droiton](https://harmonyos.cool/android-app) |
 
-**Arch Linux (مخزن جامعه AUR)**
-
-```bash
-# نسخه استاندارد (نگهدارنده lyj404: https://github.com/lyj404/bettbox-aur)
-yay -S bettbox-bin              # یا paru -S bettbox-bin
-
-# نسخه سازگار AMD64-v1 (نگهدارنده VillagerTom: https://github.com/VillagerTom)
-yay -S bettbox-compatible-bin   # یا paru -S bettbox-compatible-bin
-```
 
 <br />
 
@@ -119,7 +108,7 @@ yay -S bettbox-compatible-bin   # یا paru -S bettbox-compatible-bin
 
 - **Android**: نیازمند Android 7.0+ است؛ برای جلوگیری از بسته شدن در پس‌زمینه، مجوزهای پس‌زمینه کافی اعطا کنید
 - **سخت‌افزار قدیمی دسکتاپ**: اگر پردازنده شما از دستورالعمل‌های جدیدتر پشتیبانی نمی‌کند، نسخه `Compatible` متناسب را دریافت کنید
-- **امنیت و حریم خصوصی**: کاملاً متن‌باز و شفاف، ساخت خودکار در CI/CD و امضاشده توسط SignPath Foundation بدون هیچ‌گونه جمع‌آوری داده
+- **امنیت و حریم خصوصی**: کاملاً متن‌باز و شفاف، ساخت خودکار در CI/CD، بدون هیچ‌گونه جمع‌آوری داده
 
 </details>
 
@@ -137,12 +126,12 @@ yay -S bettbox-compatible-bin   # یا paru -S bettbox-compatible-bin
 <summary><strong>رفع مسدودیت امنیتی اولین اجرا در macOS</strong></summary>
 <br />
 
-فایل `.dmg` متناسب با پردازنده (Intel / Apple Silicon) را دانلود کرده و Bettbox را به پوشه `Applications` منتقل کنید
+فایل `.dmg` متناسب با پردازنده (Intel / Apple Silicon) را دانلود کرده و Zaneon را به پوشه `Applications` منتقل کنید
 
 از آنجا که [گواهی تجاری توسعه‌دهنده اپل هنوز خریداری نشده است](https://support.apple.com/en-us/102445)، برای اجرای اول یکی از دو روش زیر را انجام دهید:
 
-1. **پیشنهادی**: در `Finder → Applications` روی **Bettbox راست‌کلیک کرده و Open را بزنید** و در پنجره تأیید مجدداً **Open** را انتخاب کنید
-2. **جایگزین**: در صورت مسدود شدن، به `System Settings → Privacy & Security` بروید و کنار Bettbox گزینه **Open Anyway** را بزنید
+1. **پیشنهادی**: در `Finder → Applications` روی **Zaneon راست‌کلیک کرده و Open را بزنید** و در پنجره تأیید مجدداً **Open** را انتخاب کنید
+2. **جایگزین**: در صورت مسدود شدن، به `System Settings → Privacy & Security` بروید و کنار Zaneon گزینه **Open Anyway** را بزنید
 
 هنگام اولین فعال‌سازی TUN، رمز سیستم را برای ایجاد رابط شبکه مجازی وارد کنید
 
@@ -189,10 +178,10 @@ dart .\setup.dart windows --arch amd64 --out app --compatible
 <summary><strong>اتصال اسکریپت‌های سفارشی به رابط کاربری</strong></summary>
 <br />
 
-Bettbox از اتصال مستقیم اسکریپت‌های جاوااسکریپت به کلیدهای گرافیکی پشتیبانی می‌کند. برای نمونه مانند [MyClash](https://github.com/AIsouler/MyClash) از AIsouler، عبارت زیر را در ابتدای اسکریپت قرار دهید:
+Zaneon از اتصال مستقیم اسکریپت‌های جاوااسکریپت به کلیدهای گرافیکی پشتیبانی می‌کند. برای نمونه مانند [MyClash](https://github.com/AIsouler/MyClash) از AIsouler، عبارت زیر را در ابتدای اسکریپت قرار دهید:
 
 ```js
-const Compatible_With_Bettbox = { ruleOptionsEnable: true };
+const Compatible_With_Bettbox = { ruleOptionsEnable: true }; // legacy marker name, kept for script compatibility
 ```
 
 اگر کلیدها شامل گروه‌های سیاست و سایر گزینه‌ها هستند، نام گروه‌ها را با `policyGroupOptions` مشخص کنید تا بقیه گزینه‌ها به‌طور خودکار در زیرمنوی «تنظیمات دیگر» دسته‌بندی شوند:
@@ -212,58 +201,18 @@ const Compatible_With_Bettbox = {
 <a id="support-and-recommendations"></a>
 ## حمایت و پیشنهادها
 
-### سرویس‌های پیشنهادی
-
-<table>
-  <tbody>
-    <tr>
-      <td width="170" align="center" valign="middle">
-        <a href="https://api.muteki.site/register?aff=BETTBOX">
-          <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store/master/assets/banners/MaruCode.jpg" alt="MaruCode" width="150" />
-        </a>
-      </td>
-      <td valign="middle" dir="rtl">
-        <a href="https://api.muteki.site/register?aff=BETTBOX"><strong>MaruCode</strong></a> — سرویس API با استخر اختصاصی و پرداخت به‌اندازه مصرف بدون ترفند شارژ. <strong>گروه کاربری 3K+ نفر، ارائه مدل‌های Codex (6.2 Astra Sol)، Claude (Fable 5.2 Opus5.5)، GPT Image 2.6 و غیره</strong> با پشتیبانی از WebSocket و تعرفه شفاف (Codex 0.04x، Claude 0.25x). <a href="https://api.muteki.site/register?aff=BETTBOX">ثبت‌نام</a>
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-| نوع | سرویس | ویژگی‌ها / تخفیف |
-| :--- | :--- | :--- |
-| **خط اختصاصی IEPL** | [BBXY](https://www.bbxy01.com/v2/register?code=c09R) | کد تخفیف ۳۲٪ اختصاصی: `bettbox68` ([جزئیات](https://t.me/appshub_channel/381)) |
-| **رله خارجی** | [Baoyun](https://xn--9kqw13a.com) | شروع از ¥4 برای ۲۰۰ گیگ · فصلی ¥19 برای ۵۰۰ گیگ · بسته‌های یک‌باره |
-| **رله خارجی** | [Jiuyun](https://xn--sjque.com) | شروع از ¥6 برای ۱۵۰ گیگ · ¥9 برای ۳۰۰ گیگ · فصلی ¥18 برای ۲۰۰ گیگ |
-| **مستقیم اقتصادی** | [Liangxinyun](https://xn--9kqz23b19z.com/#/register?code=VTnrQYAj) · [Chuixueyun](https://xn--9kqs1lo79d.com/#/register?code=skKMTab7) · [Yifen](https://xn--4gqx1hgtfdmt.com/#/register?code=AuCiXprV) | شروع از ¥2 برای ۱۰۰ گیگ، مناسب به عنوان پشتیبان |
-
-> [!NOTE]
-> لینک‌های بالا بر اساس استفاده شخصی یا بحث‌های گروه تلگرام بوده و صرفاً لینک‌های همکاری در فروش (AFF) هستند؛ هیچ تعهد یا تضمینی نسبت به خدمات شخص ثالث وجود ندارد و انتخاب بر عهده کاربر است
-
-### حمایت مالی از توسعه
-
-اگر این پروژه برایتان مفید بوده است، می‌توانید از طریق لینک‌های بالا یا ارزهای دیجیتال زیر از ادامه توسعه حمایت کنید:
-
-| شبکه | آدرس |
-| :--- | :--- |
-| **BNB Chain (BEP-20) / ETH (ERC-20) / Polygon** | `0xF8B1B39431013359D83F38a4e403087624618E67` |
-| **TRON (TRC-20)** | `TCkTtZfF2WrciZLaJj3e1aqrh3zdTnCkDa` |
-| **Bitcoin** | `bc1qu950cl6035qvllmzk6cfw3l30j2lg3cq9n6g6h` |
+Zaneon is developed in the open at [github.com/ZaneZhanghz/Zaneon](https://github.com/ZaneZhanghz/Zaneon). Bug reports and feature requests are welcome in [Issues](https://github.com/ZaneZhanghz/Zaneon/issues). Zaneon carries no affiliate/referral links and no donation addresses; any such links in older copies belong to upstream Bettbox.
 
 <br />
 
 <a id="acknowledgments"></a>
 ## قدردانی
 
-<table>
-  <tr>
-    <td valign="middle"><img alt="SignPath" src="https://signpath.org/assets/favicon-50x50.png" width="32" /></td>
-    <td valign="middle">Free code signing on Windows provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</td>
-  </tr>
-</table>
 
+- **[Bettbox](https://github.com/appshubcc/Bettbox)**: Zaneon is a fork of Bettbox, licensed under GPL-3.0 — sincere thanks to the Bettbox authors and contributors
 - **[FlClash](https://github.com/chen08209/FlClash)**: این پروژه بر پایه پروژه ارزشمند FlClash شکل گرفته است؛ با احترام به تلاش‌های پیشگامانه نویسنده اصلی
 - **[Mihomo](https://github.com/MetaCubeX/mihomo)**: هسته قدرتمند و منعطف
-- **[Contributors](https://github.com/appshubcc/Bettbox/graphs/contributors)**: سپاس از تمام همراهانی که در کدنویسی، گزارش باگ و رشد جامعه مشارکت دارند
+- **[Contributors](https://github.com/ZaneZhanghz/Zaneon/graphs/contributors)**: سپاس از تمام همراهانی که در کدنویسی، گزارش باگ و رشد جامعه مشارکت دارند
 
 همچنین با قدردانی از الهام‌بخشی پروژه‌های متن‌باز: [Zashboard](https://github.com/Zephyruso/zashboard)، [CMFA](https://github.com/MetaCubeX/ClashMetaForAndroid)، [Sparkle](https://github.com/xishang0128/sparkle)، [SFA](https://github.com/SagerNet/sing-box-for-android)، [HUSI](https://github.com/xchacha20-poly1305/husi)، [V2rayN](https://github.com/2dust/v2rayN)، [Bett-rules](https://github.com/appshubcc/bett-rules)
 
@@ -272,11 +221,11 @@ const Compatible_With_Bettbox = {
 ## Star History
 
 <p align="center">
-  <a href="https://www.star-history.com/?repos=appshubcc%2FBettbox&type=timeline&legend=top-left">
+  <a href="https://www.star-history.com/?repos=ZaneZhanghz%2FZaneon&type=timeline&legend=top-left">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=appshubcc/Bettbox&type=date&theme=dark&legend=top-left" />
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=appshubcc/Bettbox&type=date&legend=top-left" />
-      <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=appshubcc/Bettbox&type=date&legend=top-left" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=ZaneZhanghz/Zaneon&type=date&theme=dark&legend=top-left" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=ZaneZhanghz/Zaneon&type=date&legend=top-left" />
+      <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=ZaneZhanghz/Zaneon&type=date&legend=top-left" />
     </picture>
   </a>
 </p>

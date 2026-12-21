@@ -94,6 +94,11 @@ class AppController {
   String? _loadedProfileId;
   String? _prunedOverlay;
   final Set<String> _updatingProfileIds = {};
+
+  /// Profiles currently open in the edit view (possibly with unsaved
+  /// changes). Subscription updates for these are deferred instead of
+  /// overwriting the file/metadata under the editor.
+  final Set<String> _editingProfileIds = {};
   final Lock _bundleLock = Lock();
   final Set<String> _pendingBundleIds = {};
   final Set<String> _refreshingBundleIds = {};

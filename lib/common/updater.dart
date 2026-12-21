@@ -218,7 +218,7 @@ open "\$3"
         await _isWritable(dirname(bundle));
     if (!replaceable) return _open('open', file.path);
 
-    final mount = await Directory.systemTemp.createTemp('bettbox_update');
+    final mount = await Directory.systemTemp.createTemp('zaneon_update');
     final attach = await Process.run('hdiutil', [
       'attach',
       file.path,

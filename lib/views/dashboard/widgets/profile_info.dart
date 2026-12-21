@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/enum/enum.dart';
@@ -320,10 +321,24 @@ class ProfileInfo extends ConsumerWidget {
                     ),
                   ),
                   if (ratio != null)
-                    Text(
-                      '${(ratio * 100).round()}%',
-                      style: context.textTheme.labelMedium?.copyWith(
-                        color: colorScheme.primary,
+                    // Usage ring with the percent inside (static paint,
+                    // same painter as the tall tile).
+                    SizedBox.square(
+                      dimension: 40,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox.expand(
+                            child: _UsageRing(segments: segments),
+                          ),
+                          Text(
+                            '${(ratio * 100).round()}%',
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                 ],
@@ -441,11 +456,18 @@ class ProfileInfo extends ConsumerWidget {
     final size = this.size ?? DashboardTileSize.wide;
     final profile = ref.watch(currentProfileProvider);
     if (profile == null) return _buildEmpty(context, size);
-    return switch (size) {
+    final card = switch (size) {
       DashboardTileSize.large => _buildLarge(context, profile),
       DashboardTileSize.tall => _buildTall(context, profile),
       _ => _buildWide(context, profile),
     };
+    // Current-profile card: one gold sweep around the border when it
+    // becomes current (and once on mount), then it stops for good.
+    return _GoldBorderSweep(
+      profileId: profile.id,
+      radius: size == DashboardTileSize.wide ? 24 : 32,
+      child: card,
+    );
   }
 }
 
@@ -664,4 +686,124 @@ class _NodeLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One-shot gold light sweep around the current card's border: runs a
+/// single lap on mount and again when the current profile changes, then
+/// stops (no resident animation, controller idle afterwards).
+class _GoldBorderSweep extends StatefulWidget {
+  final String profileId;
+  final double radius;
+  final Widget child;
+
+  const _GoldBorderSweep({
+    required this.profileId,
+    required this.radius,
+    required this.child,
+  });
+
+  @override
+  State<_GoldBorderSweep> createState() => _GoldBorderSweepState();
+}
+
+class _GoldBorderSweepState extends State<_GoldBorderSweep>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void didUpdateWidget(_GoldBorderSweep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profileId != widget.profileId) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => CustomPaint(
+                  painter: _GoldBorderSweepPainter(
+                    progress: Curves.easeInOut.transform(_controller.value),
+                    radius: widget.radius,
+                    color: const Color(defaultPrimaryColor),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GoldBorderSweepPainter extends CustomPainter {
+  final double progress;
+  final double radius;
+  final Color color;
+
+  const _GoldBorderSweepPainter({
+    required this.progress,
+    required this.radius,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0 || progress >= 1 || size.isEmpty) return;
+    const strokeWidth = 1.5;
+    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
+    final path = ui.Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(rect, Radius.circular(radius)),
+      );
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    final metric = metrics.first;
+    final total = metric.length;
+    if (total <= 0) return;
+    // A short lit segment whose head laps the whole perimeter; it
+    // starts and ends fully off-path so the card is left clean.
+    final segment = total * 0.18;
+    final head = progress * (total + segment);
+    final tail = head - segment;
+    final paint = Paint()
+      ..color = color.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    final start = math.max(0.0, tail);
+    final end = math.min(total, head);
+    if (end > start) {
+      canvas.drawPath(metric.extractPath(start, end), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GoldBorderSweepPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.radius != radius ||
+      oldDelegate.color != color;
 }

@@ -393,7 +393,9 @@ extension AppControllerStartup on AppController {
       if (_ref.read(runTimeProvider) == null) {
         _ref.read(runTimeProvider.notifier).value = 0;
       }
-      await globalState.startUpdateTasks([updateTraffic]);
+      // Sole run-time writer is the global task loop (the dashboard tick
+      // no longer duplicates updateRunTime), so include it here too.
+      await globalState.startUpdateTasks([updateRunTime, updateTraffic]);
       return;
     }
 

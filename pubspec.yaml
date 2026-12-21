@@ -1,7 +1,10 @@
+# NOTE: package name intentionally kept as bett_box for now: renaming it
+# would require rewriting 1200+ package:bett_box imports (incl. generated
+# code) in one sweep. It is internal only and not user-visible branding.
 name: bett_box
-description: A multi-platform proxy client based on Mihomo, simple and easy to use, open-source and ad-free.
+description: "Zaneon - a multi-platform Mihomo proxy client forked from Bettbox (GPL-3.0), with managed multi-subscription aggregation and a script override engine."
 publish_to: 'none'
-version: 0.1.2+12
+version: 0.1.3+13
 environment:
   sdk: '>=3.13.0 <4.0.0'
 
@@ -93,6 +96,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/data/
+    # Includes THIRD_PARTY_NOTICES.md (font licenses) so it ships in-app.
     - assets/fonts/
     - assets/images/
     - assets/scripts/

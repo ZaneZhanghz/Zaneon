@@ -75,10 +75,10 @@ void main(List<String> arguments) async {
   }
 
   // 4. Map variables for Inno Setup template
-  final coreExecutableName = isDev ? 'BettboxDevCore.exe' : 'BettboxCore.exe';
+  final coreExecutableName = isDev ? 'ZaneonDevCore.exe' : 'ZaneonCore.exe';
   final helperExecutableName = isDev
-      ? 'BettboxDevHelperService.exe'
-      : 'BettboxHelperService.exe';
+      ? 'ZaneonDevHelperService.exe'
+      : 'ZaneonHelperService.exe';
   final helperServiceName = isDev
       ? 'ZaneonDevHelperService'
       : 'ZaneonHelperService';
@@ -107,9 +107,9 @@ void main(List<String> arguments) async {
     'APP_ID': makeConfig['app_id'],
     'APP_NAME': makeConfig['app_name'],
     'APP_VERSION': appVersion,
-    'EXECUTABLE_NAME': makeConfig['executable_name'] ?? 'Bettbox.exe',
+    'EXECUTABLE_NAME': makeConfig['executable_name'] ?? 'Zaneon.exe',
     'DISPLAY_NAME': makeConfig['display_name'] ?? 'Zaneon',
-    'PUBLISHER_NAME': makeConfig['publisher'] ?? 'appshub.cc',
+    'PUBLISHER_NAME': makeConfig['publisher'] ?? 'Zaneon',
     'ARCH': arch == 'arm64' ? 'arm64' : 'x64',
     'PUBLISHER_URL':
         makeConfig['publisher_url'] ?? 'https://github.com/ZaneZhanghz/Zaneon',

@@ -88,17 +88,17 @@ class InnoSetupScript {
   Future<File> createFile() async {
     final isDev = makeConfig.flavor == 'dev' ||
         (makeConfig.displayName?.contains('Dev') ?? false);
-    final coreExecutableName = isDev ? 'BettboxDevCore.exe' : 'BettboxCore.exe';
+    final coreExecutableName = isDev ? 'ZaneonDevCore.exe' : 'ZaneonCore.exe';
     final helperExecutableName = isDev
-        ? 'BettboxDevHelperService.exe'
-        : 'BettboxHelperService.exe';
+        ? 'ZaneonDevHelperService.exe'
+        : 'ZaneonHelperService.exe';
     final helperServiceName = isDev
-        ? 'BettboxDevHelperService'
-        : 'BettboxHelperService';
+        ? 'ZaneonDevHelperService'
+        : 'ZaneonHelperService';
     final helperPipeName = isDev
-        ? r'\\.\pipe\BettboxDev.Helper'
-        : r'\\.\pipe\Bettbox.Helper';
-    final taskName = isDev ? 'Bettbox Dev' : 'Bettbox';
+        ? r'\\.\pipe\ZaneonDev.Helper'
+        : r'\\.\pipe\Zaneon.Helper';
+    final taskName = isDev ? 'Zaneon Dev' : 'Zaneon';
     Map<String, dynamic> variables = {
       'APP_ID': makeConfig.appId,
       'APP_NAME': makeConfig.appName,

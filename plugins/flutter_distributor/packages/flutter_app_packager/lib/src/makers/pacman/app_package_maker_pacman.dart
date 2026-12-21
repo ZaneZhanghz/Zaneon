@@ -128,7 +128,7 @@ class AppPackageMakerPacman extends AppPackageMaker {
         packagingDirectory.path,
         'usr/share',
         makeConfig.appBinaryName,
-        'BettboxCore',
+        'ZaneonCore',
       ),
     );
     if (coreFile.existsSync()) {

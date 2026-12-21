@@ -15,7 +15,7 @@ const tunDeviceName = AppIdentity.tunDeviceName;
 const browserUa =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
 const packageName = AppIdentity.packageId;
-final unixSocketPath = '/tmp/BettboxSocket_${Random().nextInt(10000)}.sock';
+final unixSocketPath = '/tmp/ZaneonSocket_${Random().nextInt(10000)}.sock';
 const maxTextScale = 1.2;
 const minTextScale = 0.8;
 final baseInfoEdgeInsets = EdgeInsets.symmetric(
@@ -52,8 +52,9 @@ const restartAutoStartKey = 'restart_auto_start';
 const double dialogCommonWidth = 300;
 const repository = 'ZaneZhanghz/Zaneon';
 const ipInfoToken = String.fromEnvironment('IPINFO_TOKEN', defaultValue: '');
-/// Bundled Mihomo core baseline. Update together with core syncs
-/// (and pin CORE_VERSION in CI to the same value).
+/// Bundled Mihomo core baseline. Update together with
+/// `Build.pinnedCoreVersion` in setup.dart during a core sync;
+/// setup.dart fails the build if the two drift apart.
 const coreVersion = '1.19.35';
 const defaultExternalControllerPort = 9090;
 const maxMobileWidth = 600;

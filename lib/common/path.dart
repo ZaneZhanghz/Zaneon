@@ -32,10 +32,14 @@ class AppPath {
       tempDir.complete(portableTempDir);
     } else {
       getApplicationSupportDirectory().then((value) {
-        if (system.isWindows && AppIdentity.isDev) {
-          final dir = Directory(
-            join(value.parent.path, AppIdentity.dataDirName),
-          );
+        if (system.isWindows) {
+          // path_provider returns %APPDATA%\<CompanyName>\<ProductName>
+          // (from Runner.rc); derive %APPDATA% from it instead of trusting
+          // those strings, so the data directory is always
+          // %APPDATA%\Zaneon (ZaneonDev for dev builds), independent from
+          // Bettbox's %APPDATA%\com.appshub\Bettbox.
+          final appDataPath = value.parent.parent.path;
+          final dir = _resolveWindowsDataDir(appDataPath);
           _resolvedDataDirPath = dir.path;
           dataDir.complete(dir);
         } else {
@@ -56,6 +60,92 @@ class AppPath {
   factory AppPath() {
     _instance ??= AppPath._internal();
     return _instance!;
+  }
+
+  /// Resolves the Windows data directory, migrating pre-0.1.3 data.
+  ///
+  /// New location: %APPDATA%\Zaneon (ZaneonDev for dev builds).
+  /// Legacy location: %APPDATA%\com.appshub\Bettbox (BettboxDev for dev),
+  /// shared by upstream Bettbox and Zaneon <= 0.1.2.
+  ///
+  /// If the new directory is missing/empty and the legacy one has data,
+  /// the legacy contents are *copied* over (lock/control files skipped).
+  /// The legacy directory is never modified or deleted, so Bettbox keeps
+  /// working untouched. If the copy fails, the legacy directory is used
+  /// as-is for this run (continue reading existing data) rather than
+  /// starting empty.
+  static Directory _resolveWindowsDataDir(String appDataPath) {
+    final newDir = Directory(join(appDataPath, AppIdentity.dataDirName));
+    if (!_isEmptyDir(newDir)) return newDir;
+
+    final legacyCandidates = [
+      Directory(
+        join(appDataPath, 'com.appshub', AppIdentity.legacyDataDirName),
+      ),
+      // Older path_provider layouts flattened the company segment.
+      if (!AppIdentity.isDev)
+        Directory(join(appDataPath, 'com.appshub.bettbox')),
+    ];
+    for (final legacyDir in legacyCandidates) {
+      if (_isEmptyDir(legacyDir)) continue;
+      try {
+        _copyDirSync(legacyDir, newDir);
+        // Verify the files that carry user state actually landed; if the
+        // legacy dir had them but the copy does not, treat as failure.
+        for (final name in ['config.json', 'shared_preferences.json']) {
+          if (File(join(legacyDir.path, name)).existsSync() &&
+              !File(join(newDir.path, name)).existsSync()) {
+            throw FileSystemException('Migration incomplete', name);
+          }
+        }
+        return newDir;
+      } catch (e) {
+        commonPrint.warn(
+          'Windows data migration from ${legacyDir.path} failed ($e); '
+          'continuing with the legacy directory for this run.',
+          module: 'System',
+        );
+        return legacyDir;
+      }
+    }
+    return newDir;
+  }
+
+  static bool _isEmptyDir(Directory dir) {
+    if (!dir.existsSync()) return true;
+    try {
+      return dir.listSync().every((entity) {
+        final name = basename(entity.path);
+        return name == '.keep' ||
+            name.endsWith('.lock') ||
+            name.endsWith('.control.sock') ||
+            name.endsWith('.control.port');
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static void _copyDirSync(Directory source, Directory target) {
+    target.createSync(recursive: true);
+    for (final entity in source.listSync(followLinks: false)) {
+      final name = basename(entity.path);
+      // Runtime coordination files must not be carried over: a stale lock
+      // or control socket/port would mislead single-instance detection.
+      if (name.endsWith('.lock') ||
+          name.endsWith('.control.sock') ||
+          name.endsWith('.control.port')) {
+        continue;
+      }
+      final destPath = join(target.path, name);
+      if (entity is Directory) {
+        _copyDirSync(entity, Directory(destPath));
+      } else if (entity is File) {
+        entity.copySync(destPath);
+      }
+      // Links are skipped: data dirs should not contain any, and copying
+      // through a link could pull in files outside the legacy directory.
+    }
   }
 
   String get executableExtension {

@@ -16,7 +16,9 @@ class Window {
       protocol.register('clash');
       protocol.register('clashmeta');
       protocol.register('flclash');
-      protocol.register('bettbox');
+      // Own scheme; do not register 'bettbox' (upstream's, would hijack
+      // a coexisting Bettbox install's links).
+      protocol.register('zaneon');
     }
     await windowManager.ensureInitialized();
     if (system.isMacOS && !globalState.config.appSetting.keepDockIcon) {

@@ -28,7 +28,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   Timer? _missedUpdateCheckTimer;
   DateTime? _lastMissedUpdateCheck;
   AppLifecycleState? _lifecycleState;
-  late final VoidCallback _dashboardTickListener;
 
   static const _missedUpdateCheckDelay = Duration(seconds: 5);
   static const _missedUpdateCheckThrottle = Duration(seconds: 60);
@@ -38,13 +37,9 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _lifecycleState = WidgetsBinding.instance.lifecycleState;
-    _dashboardTickListener = () {
-      if (!globalState.isStart) {
-        return;
-      }
-      unawaited(globalState.appController.updateRunTime());
-    };
-    dashboardRefreshManager.tick1s.addListener(_dashboardTickListener);
+    // Run time is written only by the global task loop
+    // (global_tasks.dart); the dashboard tick used to duplicate that
+    // write every second while the dashboard was visible.
     ref.listenManual(layoutChangeProvider, (prev, next) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (prev != next) {
@@ -124,7 +119,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   void dispose() {
     _dashboardRefreshDebounceTimer?.cancel();
     _missedUpdateCheckTimer?.cancel();
-    dashboardRefreshManager.tick1s.removeListener(_dashboardTickListener);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

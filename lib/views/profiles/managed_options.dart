@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/enum/enum.dart';
@@ -440,23 +441,125 @@ class _ManagedOptionsSheetState extends ConsumerState<ManagedOptionsSheet> {
     });
   }
 
+  ManagedProps _currentProps() {
+    final saved = ref.read(managedSettingProvider);
+    return saved.copyWith(
+      options: Map<String, bool>.from(_options),
+      routes: _routes,
+      order: _reordered || saved.order.isNotEmpty
+          ? _order
+          : const <String>[],
+      removed: [..._removed],
+      regions: _enabledRegions,
+      customRegions: _customRegions,
+    );
+  }
+
   void _persist() {
-    final saved = ref.read(managedSettingProvider).order;
-    final options = Map<String, bool>.from(_options);
-    final routes = _routes;
-    final removed = [..._removed];
-    final order = _reordered || saved.isNotEmpty ? _order : const <String>[];
-    globalState.appController.updateManagedSetting(
-      (state) => state.copyWith(
-        options: options,
-        routes: routes,
-        order: order,
-        removed: removed,
-        regions: _enabledRegions,
-        customRegions: _customRegions,
+    final props = _currentProps();
+    globalState.appController.updateManagedSetting((_) => props);
+    _dirty = false;
+  }
+
+  static const _templateType = 'zaneon-managed-template';
+  static const _templateVersion = 1;
+
+  /// Templates carry only managed-aggregation settings (options,
+  /// routes, order, regions, rules) — never subscription URLs, nodes
+  /// or secrets — so they are safe to share for trial setups.
+  Future<void> _handleExportTemplate() async {
+    final res = await globalState.appController.safeRun<bool>(
+      () async {
+        final content = const JsonEncoder.withIndent('  ').convert({
+          'type': _templateType,
+          'version': _templateVersion,
+          'props': _currentProps().toJson(),
+        });
+        final value = await picker.saveFile(
+          'zaneon-managed-template.json',
+          utf8.encode(content),
+          allowedExtensions: ['json'],
+        );
+        return value != null;
+      },
+      needLoading: true,
+      title: appLocalizations.tip,
+    );
+    if (res == true && mounted) {
+      unawaited(context.showNotifier(appLocalizations.exportSuccess));
+    }
+  }
+
+  Future<void> _handleImportTemplate(RouteCatalog catalog) async {
+    final file = await globalState.appController.safeRun(
+      () => picker.pickerFile(allowedExtensions: const ['json']),
+    );
+    if (file == null || !mounted) return;
+    final ManagedProps imported;
+    try {
+      final bytes = await file.readAsBytes();
+      // A template is small JSON; refuse oversized files outright
+      // instead of decoding them into memory.
+      if (bytes.length > 256 * 1024) {
+        throw const FormatException('template file too large');
+      }
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map) {
+        throw const FormatException('template is not a JSON object');
+      }
+      final map = Map<String, dynamic>.from(decoded);
+      final props = map['type'] == _templateType ? map['props'] : map;
+      if (props is! Map) {
+        throw const FormatException('template props missing');
+      }
+      imported = ManagedProps.fromJson(Map<String, dynamic>.from(props));
+    } catch (e) {
+      if (!mounted) return;
+      await globalState.showMessage(
+        title: appLocalizations.import,
+        message: TextSpan(text: '${appLocalizations.importFailed}: $e'),
+        cancelable: false,
+      );
+      return;
+    }
+    if (!mounted) return;
+    final res = await globalState.showMessage(
+      title: appLocalizations.import,
+      message: TextSpan(
+        text:
+            '导入配置模板将覆盖当前托管选项'
+            '（${imported.routes.length} 条自定义路由、'
+            '${imported.rules.length} 条规则）/ '
+            'Importing replaces current managed options.',
       ),
     );
-    _dirty = false;
+    if (res != true || !mounted) return;
+    // Keep the local syncedVersion: it tracks the bundled managed
+    // script, not user settings, and must not travel with a template.
+    final syncedVersion = ref.read(managedSettingProvider).syncedVersion;
+    final applied = imported.copyWith(syncedVersion: syncedVersion);
+    globalState.appController.updateManagedSetting((_) => applied);
+    setState(() {
+      _routes = applied.routes;
+      _customRegions = applied.customRegions;
+      _removed = applied.removed.toSet();
+      _enabledRegions = applied.regions;
+      _options = Map<String, bool>.from(applied.options);
+      _regions = managedRegions(catalog, _enabledRegions, _customRegions);
+      _regionIcons = {
+        for (final region in catalog.regions)
+          region.name: routeIconUrl(region.icon),
+        for (final cr in _customRegions)
+          cr.name: routeIconUrl(
+            defaultRouteAliases[cr.name.trim().toLowerCase()] ??
+                defaultRouteAliases[cr.name.trim()],
+          ),
+      };
+      _order = _arrange(applied.order);
+      _reordered = false;
+      _dirty = false;
+    });
+    unawaited(context.showNotifier(appLocalizations.success));
   }
 
   Future<void> _handleSave() async {
@@ -663,7 +766,7 @@ class _ManagedOptionsSheetState extends ConsumerState<ManagedOptionsSheet> {
               ),
             )
           : null,
-      footer: _sorting || (_others.isEmpty && regions.isEmpty)
+      footer: _sorting
           ? null
           : Column(
               children: [
@@ -716,6 +819,36 @@ class _ManagedOptionsSheetState extends ConsumerState<ManagedOptionsSheet> {
                       ),
                     ),
                   ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: CommonCard(
+                    type: CommonCardType.filled,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
+                      leading: const AppIcon(Icons.file_upload_outlined),
+                      title: const Text('导入配置模板 / Import template'),
+                      trailing: const AppIcon(Icons.chevron_right),
+                      onTap: () => _handleImportTemplate(catalog.catalog),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: CommonCard(
+                    type: CommonCardType.filled,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
+                      leading: const AppIcon(Icons.file_download_outlined),
+                      title: const Text('导出配置模板 / Export template'),
+                      trailing: const AppIcon(Icons.chevron_right),
+                      onTap: _handleExportTemplate,
+                    ),
+                  ),
+                ),
               ],
             ),
       itemCount: items.length,

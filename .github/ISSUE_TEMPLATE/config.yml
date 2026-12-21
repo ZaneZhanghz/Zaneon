@@ -1,4 +1,8 @@
+blank_issues_enabled: false
 contact_links:
-  - name: 💬 交流与讨论 / Channel & Chat
-    url: https://t.me/bettbox_chat
-    about: 访问我们的 Telegram 讨论组 / Join the Telegram group
+  - name: 💬 交流与讨论 / Discussions
+    url: https://github.com/ZaneZhanghz/Zaneon/discussions
+    about: 访问 Zaneon 的 GitHub Discussions / Join the Zaneon discussions
+  - name: ⬆️ 上游项目 / Upstream
+    url: https://github.com/appshubcc/Bettbox
+    about: Zaneon 基于 Bettbox（GPL-3.0）；上游本身的问题请到上游反馈 / Zaneon is based on Bettbox (GPL-3.0); report upstream issues there

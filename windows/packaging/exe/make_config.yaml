@@ -1,11 +1,11 @@
 script_template: inno_setup.iss
 app_id: CA940772-49BB-49D5-83F3-531B702CCB78
 app_name: Zaneon
-publisher: appshub.cc
+publisher: Zaneon
 publisher_url: https://github.com/ZaneZhanghz/Zaneon
 display_name: Zaneon
-executable_name: Bettbox.exe
-output_base_file_name: Bettbox.exe
+executable_name: Zaneon.exe
+output_base_file_name: Zaneon.exe
 setup_icon_file: ..\windows\runner\resources\app_icon.ico
 locales:
   - lang: zh

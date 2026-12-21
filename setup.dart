@@ -98,7 +98,7 @@ class Build {
     BuildItem(target: Target.android, arch: Arch.amd64, archName: 'x86_64'),
   ];
 
-  static String get appName => 'Bettbox';
+  static String get appName => 'Zaneon';
 
   static String get coreName => '${identityName}Core';
 
@@ -186,38 +186,60 @@ class Build {
     return digest.toString();
   }
 
+  /// Pinned Mihomo core baseline. Bump together with `coreVersion` in
+  /// lib/common/constant.dart during a deliberate core sync; the build
+  /// never resolves `latest` and never falls back to `alpha`, so the
+  /// shipped core cannot drift from what the About page displays.
+  static const pinnedCoreVersion = '1.19.35';
+
+  static String _normalizeCoreVersion(String version) {
+    final trimmed = version.trim();
+    return trimmed.startsWith('v') ? trimmed.substring(1) : trimmed;
+  }
+
+  static Future<String> _declaredCoreVersion() async {
+    final file = File(join(current, 'lib', 'common', 'constant.dart'));
+    final content = await file.readAsString();
+    final match = RegExp(
+      r"^const coreVersion = '([^']+)';",
+      multiLine: true,
+    ).firstMatch(content);
+    if (match == null) {
+      throw StateError(
+        'coreVersion not found in lib/common/constant.dart; '
+        'cannot verify the pinned core version.',
+      );
+    }
+    return _normalizeCoreVersion(match.group(1)!);
+  }
+
   static Future<String> resolveCoreVersion({String? explicitVersion}) async {
     final explicit = explicitVersion?.trim();
-    if (explicit != null && explicit.isNotEmpty) {
-      return explicit;
-    }
-
     final envVersion = Platform.environment['CORE_VERSION']?.trim();
-    if (envVersion != null && envVersion.isNotEmpty) {
-      return envVersion;
+    final resolved = _normalizeCoreVersion(
+      explicit != null && explicit.isNotEmpty
+          ? explicit
+          : envVersion != null && envVersion.isNotEmpty
+          ? envVersion
+          : pinnedCoreVersion,
+    );
+
+    final declared = await _declaredCoreVersion();
+    if (declared != pinnedCoreVersion) {
+      throw StateError(
+        'Core version drift: lib/common/constant.dart declares '
+        'coreVersion=$declared but setup.dart pins $pinnedCoreVersion. '
+        'Update both together during a core sync.',
+      );
     }
-
-    try {
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 3);
-      final request = await client.getUrl(
-        Uri.parse('https://github.com/MetaCubeX/mihomo/releases/latest'),
+    if (resolved != declared) {
+      throw StateError(
+        'Core version drift: requested core version $resolved does not '
+        'match coreVersion=$declared in lib/common/constant.dart. '
+        'Update the pin and the constant together during a core sync.',
       );
-      request.followRedirects = false;
-      final response = await request.close().timeout(
-        const Duration(seconds: 3),
-      );
-      final location = response.headers.value(HttpHeaders.locationHeader);
-      client.close(force: true);
-      if (location != null) {
-        final tag = Uri.parse(location).pathSegments.last.trim();
-        if (tag.isNotEmpty) {
-          return tag;
-        }
-      }
-    } catch (_) {}
-
-    return 'alpha';
+    }
+    return resolved;
   }
 
   static Future<List<String>> buildCore({
@@ -691,7 +713,7 @@ class BuildCommand extends Command<void> {
   }
 
   Future<void> _setLinuxCoreSetuid() async {
-    final coreFile = File('libclash/linux/BettboxCore');
+    final coreFile = File('libclash/linux/ZaneonCore');
     if (!coreFile.existsSync()) return;
     try {
       await Process.run('chmod', ['0755', coreFile.path]);

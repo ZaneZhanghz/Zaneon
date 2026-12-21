@@ -1,3 +1,11 @@
+; Zaneon installer. AppId is Zaneon's own (independent from Bettbox since
+; v0.1.2), so this installer neither upgrades nor removes a Bettbox
+; installation: a pre-existing Bettbox uninstall entry, its install
+; directory and its %APPDATA%\com.appshub\Bettbox data are left untouched
+; and must be removed manually via Bettbox's own uninstaller if desired.
+; Zaneon <= 0.1.2 used the same AppId, so upgrading those is in-place;
+; stale Bettbox.exe/BettboxCore.exe/BettboxHelperService.exe files from
+; such an install are removed in CurStepChanged below.
 [Setup]
 AppId={{APP_ID}}
 AppVersion={{APP_VERSION}}
@@ -97,8 +105,7 @@ begin
     '$ErrorActionPreference = ''SilentlyContinue'';' + #13#10 +
     'Write-Host "Cleaning old Wintun/Zaneon network adapters...";' + #13#10 +
     '$adapters = Get-NetAdapter | Where-Object {' + #13#10 +
-    '$_.InterfaceDescription -like "*Bettbox*" -or' + #13#10 +
-    '  $_.Name -like "*Zaneon*"' + #13#10 +
+    '$_.Name -like "*Zaneon*"' + #13#10 +
     '};' + #13#10 +
     'if ($adapters) {' + #13#10 +
     '  foreach ($adapter in $adapters) {' + #13#10 +
@@ -240,9 +247,12 @@ var
   RegistryKeys: TArrayOfString;
   i: Integer;
 begin
+  { Zaneon only. The legacy Bettbox keys (Software\com.appshub.bettbox,
+    Software\com.appshub\Bettbox, Software\Bettbox) belong to upstream
+    Bettbox / pre-0.1.3 data and must never be deleted by this installer. }
   SetArrayLength(RegistryKeys, 2);
-  RegistryKeys[0] := 'Software\com.appshub.bettbox';
-  RegistryKeys[1] := 'Software\com.appshub\Bettbox';
+  RegistryKeys[0] := 'Software\app.zaneon';
+  RegistryKeys[1] := 'Software\Zaneon';
   
   for i := 0 to GetArrayLength(RegistryKeys)-1 do
   begin
@@ -258,9 +268,12 @@ var
 begin
   AppDataPath := ExpandConstant('{userappdata}');
   
-  SetArrayLength(UserDataPaths, 2);
-  UserDataPaths[0] := AppDataPath + '\com.appshub.bettbox';
-  UserDataPaths[1] := AppDataPath + '\com.appshub\Bettbox';
+  { Zaneon only (%APPDATA%\Zaneon, see AppPath in lib/common/path.dart).
+    The legacy %APPDATA%\com.appshub\Bettbox directory is the migration
+    source for pre-0.1.3 data and may still belong to a coexisting
+    Bettbox install; never delete it here. }
+  SetArrayLength(UserDataPaths, 1);
+  UserDataPaths[0] := AppDataPath + '\Zaneon';
   
   for i := 0 to GetArrayLength(UserDataPaths)-1 do
   begin
@@ -270,10 +283,6 @@ begin
     end;
   end;
   
-  if DirExists(AppDataPath + '\com.appshub') then
-  begin
-    RemoveDir(AppDataPath + '\com.appshub');
-  end;
 end;
 
 function InitializeSetup(): Boolean;
@@ -304,10 +313,31 @@ begin
   end;
 end;
 
+procedure RemoveStaleLegacyExecutables;
+var
+  StaleFiles: TArrayOfString;
+  i: Integer;
+begin
+  { Zaneon <= 0.1.2 shipped Bettbox.exe / BettboxCore.exe /
+    BettboxHelperService.exe in this same install directory (same AppId).
+    Remove those stale copies so they cannot be launched by old shortcuts;
+    this only touches {app}, never a separate Bettbox installation. }
+  SetArrayLength(StaleFiles, 3);
+  StaleFiles[0] := ExpandConstant('{app}\Bettbox.exe');
+  StaleFiles[1] := ExpandConstant('{app}\BettboxCore.exe');
+  StaleFiles[2] := ExpandConstant('{app}\BettboxHelperService.exe');
+  for i := 0 to GetArrayLength(StaleFiles)-1 do
+  begin
+    if FileExists(StaleFiles[i]) then
+      DeleteFile(StaleFiles[i]);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+    RemoveStaleLegacyExecutables;
     RegisterHelperService;
   end;
 end;

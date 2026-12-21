@@ -426,11 +426,14 @@ class Request {
   }
 
   List<String> _getPrimaryIpSources() {
-    final locale = Intl.getCurrentLocale().toLowerCase();
-    final isZh = locale.startsWith('zh');
+    // HTTPS only: ip-api.com's free endpoint is plain HTTP (HTTPS is
+    // pro-only), so GeoJS is the primary source now. Its JSON already
+    // matches an IpInfo.fromJson branch (country_code/country_code3/
+    // region/city/organization/asn); place names come back in English
+    // instead of the old zh-CN ip-api names.
     return [
-      isZh ? 'http://ip-api.com/json/?lang=zh-CN' : 'http://ip-api.com/json',
       'https://get.geojs.io/v1/ip/geo.json',
+      'https://ipapi.co/json/',
     ];
   }
 
@@ -528,12 +531,7 @@ class Request {
                   if (text.startsWith('{')) {
                     final jsonMap = json.decode(text);
                     if (jsonMap is Map<String, dynamic>) {
-                      if (url.contains('ip-api.com') &&
-                          jsonMap['status'] != 'success') {
-                        ipInfo = null;
-                      } else {
-                        ipInfo = IpInfo.fromJson(jsonMap);
-                      }
+                      ipInfo = IpInfo.fromJson(jsonMap);
                     }
                   } else {
                     ipInfo = IpInfo.fromCloudflareTrace(text);
@@ -667,16 +665,15 @@ class Request {
     CancelToken? cancelToken,
     Duration? timeout,
   }) async {
-    final isZh = Intl.getCurrentLocale().toLowerCase().startsWith('zh');
     final cacheKey = _ipDetailCacheKey(ip);
 
     final cached = await readIpDetailCache(ip);
     if (cached != null) return Result.success(cached);
 
     final effectiveTimeout = timeout ?? const Duration(seconds: 5);
-    final url = isZh
-        ? 'http://ip-api.com/json/$ip?lang=zh-CN'
-        : 'http://ip-api.com/json/$ip';
+    // HTTPS GeoJS lookup (see _getPrimaryIpSources); $ip stays raw so
+    // IPv6 literals keep working in the path.
+    final url = 'https://get.geojs.io/v1/ip/geo/$ip.json';
 
     try {
       final res = await _dio.get<Map<String, dynamic>>(
@@ -692,10 +689,8 @@ class Request {
 
       if (res.statusCode == HttpStatus.ok && res.data != null) {
         final data = res.data!;
-        final status = data['status']?.toString();
-        if (status == 'fail') {
-          final message = data['message']?.toString() ?? 'query failed';
-          return Result.error(message);
+        if (data['error'] != null) {
+          return Result.error(data['error'].toString());
         }
         final ipInfo = IpInfo.fromJson(data);
         await writeIpCache(cacheKey, ipInfo.toJson());

@@ -75,6 +75,9 @@ class EditProfileViewState extends State<EditProfileView> {
   @override
   void initState() {
     super.initState();
+    // While this view is open, subscription updates for the profile
+    // are deferred so unsaved edits are not overwritten.
+    globalState.appController.beginProfileEdit(widget.profile.id);
     labelController = TextEditingController(text: widget.profile.label);
     urlController = TextEditingController(text: widget.profile.url);
     autoUpdate = widget.isNew ? false : widget.profile.autoUpdate;
@@ -97,6 +100,7 @@ class EditProfileViewState extends State<EditProfileView> {
 
   @override
   void dispose() {
+    globalState.appController.endProfileEdit(widget.profile.id);
     labelController.dispose();
     urlController.dispose();
     autoUpdateDurationController.dispose();
@@ -176,7 +180,9 @@ class EditProfileViewState extends State<EditProfileView> {
       } else {
         try {
           await Future.delayed(commonDuration);
-          await appController.updateProfile(profile);
+          // The user's own save: bypass the editing deferral and keep
+          // the edited fields in the write-back.
+          await appController.updateProfile(profile, force: true);
         } on Object catch (e) {
           await globalState.showMessage(
             title: appLocalizations.tip,

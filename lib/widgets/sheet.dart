@@ -121,7 +121,8 @@ Future<T?> showSheet<T>({
       barrierColor: props.barrierColor,
       context: context,
       constraints: BoxConstraints(maxWidth: props.maxWidth ?? 360),
-      filter: props.blur ? commonFilter : null,
+      // No backdrop blur: solid barrier only (memory/power gate).
+      // SheetProps.blur is kept for API compatibility and ignored.
       builder: (_) {
         return builder(context, SheetType.sideSheet);
       },
@@ -205,7 +206,8 @@ Future<T?> showExtend<T>(
       useSafeArea: props.useSafeArea,
       context: context,
       constraints: BoxConstraints(maxWidth: props.maxWidth ?? 360),
-      filter: props.blur ? commonFilter : null,
+      // No backdrop blur: solid barrier only (memory/power gate).
+      // SheetProps.blur is kept for API compatibility and ignored.
       builder: (context) {
         return builder(context, SheetType.sideSheet);
       },

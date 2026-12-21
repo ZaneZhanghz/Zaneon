@@ -11,4 +11,4 @@ PRODUCT_NAME = Zaneon
 PRODUCT_BUNDLE_IDENTIFIER = app.zaneon
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 Appshub All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Zaneon contributors. Licensed under GPL-3.0; based on Bettbox (GPL-3.0).

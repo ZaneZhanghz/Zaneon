@@ -442,7 +442,9 @@ class Groups extends _$Groups with AutoDisposeNotifierMixin {
 
 @riverpod
 class DelayDataSource extends _$DelayDataSource with AutoDisposeNotifierMixin {
-  static const _flushDuration = Duration(milliseconds: 300);
+  // Short batching window so streamed delay results land pill by pill
+  // (each pill selects only its own value) instead of in 300ms chunks.
+  static const _flushDuration = Duration(milliseconds: 120);
 
   final List<Delay> _pendingDelays = [];
   Timer? _flushTimer;

@@ -51,7 +51,12 @@ class _ConnectionsCountState extends State<ConnectionsCount> {
     _isUpdating = true;
 
     try {
-      final summary = await clashCore.getConnectionsSummary();
+      // Share the FFI cache with the FCM card (tick5s/maxAge 4s): reuse a
+      // summary fetched within the last second instead of a second FFI
+      // round-trip for the same data.
+      final summary = await clashCore.getConnectionsSummary(
+        maxAge: const Duration(seconds: 1),
+      );
       _lastCount = summary.total;
       _lastUdp = summary.udp;
       _lastTcp = summary.tcp;

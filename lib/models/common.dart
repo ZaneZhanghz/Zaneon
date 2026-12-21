@@ -802,6 +802,15 @@ class IpInfo {
   }
 
   static IpInfo fromJson(Map<String, dynamic> json) {
+    // ipapi.co rate limiting answers 429 with
+    // {"error": true, "reason": ...}; that is a failed lookup, never
+    // a result — callers treat the throw as "try the next source"
+    // and must not cache it.
+    if (json['error'] == true) {
+      throw FormatException(
+        'ip lookup failed: ${json['reason'] ?? 'error'}',
+      );
+    }
     if (json['ret'] == 'ok' && json['data'] is Map) {
       final data = json['data'] as Map;
       final ip = data['ip']?.toString() ?? '';
@@ -936,6 +945,36 @@ class IpInfo {
           isp: isp,
           asName: asName,
           asn: asn,
+        );
+      }
+    }
+
+    // ipapi.co: country is the two-letter code (the name lives in
+    // country_name), the ISP is in org, and the three-letter code is
+    // country_code_iso3 — distinct from GeoJS's country_code3 below,
+    // so this branch sits before the GeoJS branch and the generic
+    // tail. Without it the generic tail took the two-letter code as
+    // the country name and dropped isp/city. GeoJS has no
+    // country_name, so the condition cannot steal its payloads.
+    if (json['country_name'] != null && json['country_code'] != null) {
+      final org = json['org']?.toString();
+      final rawAsn = json['asn']?.toString().trim() ?? '';
+      final asn = rawAsn.isEmpty
+          ? null
+          : (rawAsn.toUpperCase().startsWith('AS')
+                ? rawAsn.toUpperCase()
+                : 'AS$rawAsn');
+      if (ip.isNotEmpty) {
+        return IpInfo(
+          ip: ip,
+          countryCode: json['country_code']?.toString() ?? '',
+          country: json['country_name']?.toString(),
+          province: json['region']?.toString(),
+          city: json['city']?.toString(),
+          isp: org,
+          asName: org,
+          asn: asn,
+          continentCode: json['continent_code']?.toString(),
         );
       }
     }

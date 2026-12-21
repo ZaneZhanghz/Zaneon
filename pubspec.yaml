@@ -4,7 +4,8 @@
 name: bett_box
 description: "Zaneon - a multi-platform Mihomo proxy client forked from Bettbox (GPL-3.0), with managed multi-subscription aggregation and a script override engine."
 publish_to: 'none'
-version: 0.1.3+13
+homepage: https://github.com/ZaneZhanghz/Zaneon
+version: 0.1.4+14
 environment:
   sdk: '>=3.13.0 <4.0.0'
 
@@ -115,9 +116,6 @@ flutter:
     - family: HarmonyOS_Sans
       fonts:
         - asset: assets/fonts/HarmonyOS_Sans_SC_Regular.ttf
-    - family: Sacramento
-      fonts:
-        - asset: assets/fonts/Sacramento-Regular.ttf
 ffigen:
   name: "ClashFFI"
   output: 'lib/clash/generated/clash_ffi.dart'

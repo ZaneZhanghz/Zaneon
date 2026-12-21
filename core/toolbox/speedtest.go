@@ -74,7 +74,14 @@ var speedTestExitIPURLs = []string{
 	"https://api.ip.sb/cdn-cgi/trace",
 }
 
-var speedTestExitInfoURL = "http://ip-api.com/json/"
+// HTTPS only, same dual-source order as the Dart side: GeoJS first,
+// ipapi.co as fallback. ip-api.com's free endpoint is plain HTTP
+// (HTTPS is pro-only), so it is gone entirely. Both payloads parse
+// through IpInfo.fromJson in speed_test.dart.
+var speedTestExitInfoURLs = []string{
+	"https://get.geojs.io/v1/ip/geo.json",
+	"https://ipapi.co/json/",
+}
 
 var (
 	speedtestNetServersURL = "https://www.speedtest.net/api/js/servers?engine=js&limit=10&https_functional=true"
@@ -483,24 +490,29 @@ func (t *speedTester) probeOnly(ctx context.Context) {
 }
 
 func (t *speedTester) fetchExitInfo(ctx context.Context) json.RawMessage {
-	url := speedTestExitInfoURL
-	if t.params.Lang != "" {
-		url += "?lang=" + t.params.Lang
+	// No ?lang= anymore: GeoJS/ipapi.co answer in English regardless
+	// (the old ip-api lang parameter has no equivalent there).
+	// params.Lang stays in the protocol for compatibility.
+	for _, url := range speedTestExitInfoURLs {
+		fetchCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		resp, body, err := t.fetch(fetchCtx, t.probe, url, 16*1024)
+		cancel()
+		if err != nil || resp.StatusCode != http.StatusOK {
+			// Includes ipapi.co 429 rate limiting: a failed source,
+			// continue with the next one.
+			continue
+		}
+		var info struct {
+			IP    string `json:"ip"`
+			Error any    `json:"error"`
+		}
+		if json.Unmarshal(body, &info) != nil || info.IP == "" ||
+			(info.Error != nil && info.Error != false) {
+			continue
+		}
+		return json.RawMessage(body)
 	}
-	fetchCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	resp, body, err := t.fetch(fetchCtx, t.probe, url, 16*1024)
-	if err != nil || resp.StatusCode != http.StatusOK {
-		return nil
-	}
-	var info struct {
-		Status string `json:"status"`
-		Query  string `json:"query"`
-	}
-	if json.Unmarshal(body, &info) != nil || info.Status == "fail" || info.Query == "" {
-		return nil
-	}
-	return json.RawMessage(body)
+	return nil
 }
 
 func (t *speedTester) run(ctx context.Context, push func(SpeedTestState)) {

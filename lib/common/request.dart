@@ -6,7 +6,6 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
-import 'package:intl/intl.dart';
 import 'package:bett_box/clash/clash.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:bett_box/common/common.dart';
@@ -559,6 +558,10 @@ class Request {
               checkAllFinished();
             })
             .catchError((e) {
+              // A failed source (e.g. ipapi.co answering 429, which
+              // Dio surfaces as a bad-response exception) only marks
+              // that source done; checkAllFinished still completes
+              // with the other source's result when it lands.
               if (e is DioException && e.type == DioExceptionType.cancel) {
                 if (!firstCompleter.isCompleted) {
                   firstCompleter.complete(Result.error('cancelled'));
@@ -647,8 +650,12 @@ class Request {
   }
 
   String _ipDetailCacheKey(String ip) {
-    final isZh = Intl.getCurrentLocale().toLowerCase().startsWith('zh');
-    return '${ip}_${isZh ? 'zh' : 'en'}';
+    // v2: pre-GeoJS entries hold zh-CN place names from the old
+    // plain-HTTP ip-api source and never expire, so they kept hitting
+    // forever. The version bump orphans them. GeoJS/ipapi.co answer
+    // in English regardless of locale, so the key carries no zh/en
+    // suffix — one entry per IP, read and written under the same key.
+    return 'ip_detail_v2_$ip';
   }
 
   Future<IpInfo?> readIpDetailCache(String ip) async {
@@ -671,38 +678,54 @@ class Request {
     if (cached != null) return Result.success(cached);
 
     final effectiveTimeout = timeout ?? const Duration(seconds: 5);
-    // HTTPS GeoJS lookup (see _getPrimaryIpSources); $ip stays raw so
-    // IPv6 literals keep working in the path.
-    final url = 'https://get.geojs.io/v1/ip/geo/$ip.json';
+    // HTTPS GeoJS lookup first (see _getPrimaryIpSources), ipapi.co as
+    // the fallback source; $ip stays raw so IPv6 literals keep
+    // working in the path.
+    final urls = [
+      'https://get.geojs.io/v1/ip/geo/$ip.json',
+      'https://ipapi.co/$ip/json/',
+    ];
 
-    try {
-      final res = await _dio.get<Map<String, dynamic>>(
-        url,
-        cancelToken: cancelToken,
-        options: Options(
-          responseType: ResponseType.json,
-          connectTimeout: effectiveTimeout,
-          receiveTimeout: effectiveTimeout,
-          sendTimeout: effectiveTimeout,
-        ),
-      );
+    Object? lastError;
+    for (final url in urls) {
+      try {
+        final res = await _dio.get<Map<String, dynamic>>(
+          url,
+          cancelToken: cancelToken,
+          options: Options(
+            responseType: ResponseType.json,
+            connectTimeout: effectiveTimeout,
+            receiveTimeout: effectiveTimeout,
+            sendTimeout: effectiveTimeout,
+          ),
+        );
 
-      if (res.statusCode == HttpStatus.ok && res.data != null) {
-        final data = res.data!;
-        if (data['error'] != null) {
-          return Result.error(data['error'].toString());
+        if (res.statusCode == HttpStatus.ok && res.data != null) {
+          final data = res.data!;
+          // GeoJS reports {error: ...}; ipapi.co {error: true,
+          // reason: ...}. Either way, try the next source and cache
+          // nothing — only a parsed success is written below.
+          if (data['error'] != null) {
+            lastError = data['reason'] ?? data['error'];
+            continue;
+          }
+          final ipInfo = IpInfo.fromJson(data);
+          await writeIpCache(cacheKey, ipInfo.toJson());
+          return Result.success(ipInfo);
         }
-        final ipInfo = IpInfo.fromJson(data);
-        await writeIpCache(cacheKey, ipInfo.toJson());
-        return Result.success(ipInfo);
+        // Non-200 (429 rate limiting included) is a failed source,
+        // not a result: fall through to the next URL, cache nothing.
+        lastError = 'query failed: HTTP ${res.statusCode}';
+      } catch (e) {
+        if (e is DioException && e.type == DioExceptionType.cancel) {
+          return Result.error('cancelled');
+        }
+        // Dio throws on 429 by default; same handling as above —
+        // record it and continue with the next source.
+        lastError = e;
       }
-      return Result.error('query failed');
-    } catch (e) {
-      if (e is DioException && e.type == DioExceptionType.cancel) {
-        return Result.error('cancelled');
-      }
-      return Result.error(e.toString());
     }
+    return Result.error(lastError?.toString() ?? 'query failed');
   }
 
   Future<IpRisk?> readIpRiskCache(String ip) async {

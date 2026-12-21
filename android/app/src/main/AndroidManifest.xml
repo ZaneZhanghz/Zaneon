@@ -75,6 +75,7 @@
                 <data android:scheme="clash" android:host="install-config" />
                 <data android:scheme="clashmeta" android:host="install-config" />
                 <data android:scheme="flclash" android:host="install-config" />
+                <data android:scheme="zaneon" android:host="install-config" />
                 <data android:scheme="bettbox" android:host="install-config" />
             </intent-filter>
         </activity>
@@ -104,6 +105,7 @@
                 <data android:scheme="clash" android:host="install-config" />
                 <data android:scheme="clashmeta" android:host="install-config" />
                 <data android:scheme="flclash" android:host="install-config" />
+                <data android:scheme="zaneon" android:host="install-config" />
                 <data android:scheme="bettbox" android:host="install-config" />
             </intent-filter>
         </activity-alias>
@@ -135,6 +137,7 @@
                 <data android:scheme="clash" android:host="install-config" />
                 <data android:scheme="clashmeta" android:host="install-config" />
                 <data android:scheme="flclash" android:host="install-config" />
+                <data android:scheme="zaneon" android:host="install-config" />
                 <data android:scheme="bettbox" android:host="install-config" />
             </intent-filter>
         </activity-alias>

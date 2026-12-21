@@ -1,0 +1,28 @@
+# Pinned Mihomo core baseline — verified in CI (.github/workflows/build.yaml,
+# "Verify core pin" step) before any platform build starts.
+#
+# The core is vendored source (core/Clash.Meta, wired in via the replace
+# directive in core/go.mod), so the version constants alone cannot prove
+# the shipped source is the pinned one. This file pins the exact git
+# objects: the vendored tree and the module files. Any drift — a core
+# sync, a dependency bump, an accidental edit — fails CI until this file
+# is updated in the same commit, making the change deliberate and
+# reviewable in the diff.
+#
+# This file is the single source of truth for the pinned version:
+# setup.dart reads core_version from here (no hard-coded copy), and
+# a missing/empty/malformed file fails the build.
+#
+# During a deliberate core sync, update together:
+#   1. coreVersion in lib/common/constant.dart
+#   2. the values below, from the new tree:
+#        git rev-parse HEAD:core/Clash.Meta
+#        git rev-parse HEAD:core/go.mod HEAD:core/go.sum
+#        git rev-parse HEAD:core/Clash.Meta/go.sum
+#      (run after committing the new core, or use the index:
+#        git write-tree --prefix=core/Clash.Meta  — after `git add`)
+core_version=1.19.35
+clash_meta_tree=f835b2d6e7051d39815ab11b59a575e5c8daef61
+core_go_mod=4763494f6519e3b061bc47a3b81fd2290046e34a
+core_go_sum=a86f3a6edf6ac97d531024cefaac2c048d0923da
+clash_meta_go_sum=81067344b5c0b0b8244cadd9f0848641c2900848

@@ -13,7 +13,7 @@ import 'package:path/path.dart' hide windows;
 class AppUpdater {
   static const _assetSuffix = String.fromEnvironment('APP_ASSET_SUFFIX');
   static const _checksumsName = 'sha256sums.txt';
-  static const _linuxInstallDir = '/usr/share/Bettbox';
+  static const _linuxInstallDir = '/usr/share/Zaneon';
   static const _macInstallScript = '''
 while kill -0 "\$1" 2>/dev/null; do sleep 0.2; done
 rm -rf "\$3.old"

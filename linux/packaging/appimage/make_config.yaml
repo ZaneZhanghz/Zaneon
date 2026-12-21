@@ -3,7 +3,7 @@ display_name: Zaneon
 icon: ./assets/images/icon.png
 
 keywords:
-  - Bettbox
+  - Zaneon
   - Clash
   - ClashMeta
   - Proxy
@@ -14,8 +14,8 @@ categories:
   - Network
 
 startup_notify: true
-startup_wm_class: com.appshub.bettbox
+startup_wm_class: app.zaneon
 
 include: []
 extra_files:
-  linux/packaging/polkit/90-bettbox.rules: 90-bettbox.rules
+  linux/packaging/polkit/90-zaneon.rules: 90-zaneon.rules

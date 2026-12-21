@@ -31,22 +31,52 @@ class AppPath {
       }
       tempDir.complete(portableTempDir);
     } else {
-      getApplicationSupportDirectory().then((value) {
-        if (system.isWindows) {
-          // path_provider returns %APPDATA%\<CompanyName>\<ProductName>
-          // (from Runner.rc); derive %APPDATA% from it instead of trusting
-          // those strings, so the data directory is always
-          // %APPDATA%\Zaneon (ZaneonDev for dev builds), independent from
-          // Bettbox's %APPDATA%\com.appshub\Bettbox.
-          final appDataPath = value.parent.parent.path;
-          final dir = _resolveWindowsDataDir(appDataPath);
-          _resolvedDataDirPath = dir.path;
-          dataDir.complete(dir);
-        } else {
-          _resolvedDataDirPath = value.path;
-          dataDir.complete(value);
+      // On Windows, derive the data directory from %APPDATA% directly and
+      // never call getApplicationSupportDirectory(): path_provider_windows
+      // creates %APPDATA%\<CompanyName>\<ProductName> (%APPDATA%\Zaneon\
+      // Zaneon from Runner.rc) as a side effect, which pre-creates the
+      // migration target %APPDATA%\Zaneon and makes a staging-directory
+      // rename onto it fail (Windows rename cannot overwrite an existing
+      // directory). The data directory is always %APPDATA%\Zaneon
+      // (ZaneonDev for dev builds), independent from Bettbox's
+      // %APPDATA%\com.appshub\Bettbox. Only if %APPDATA% is missing do we
+      // fall back to deriving it from path_provider's directory.
+      final appDataPath = system.isWindows
+          ? Platform.environment['APPDATA']
+          : null;
+      if (appDataPath != null && appDataPath.isNotEmpty) {
+        Directory dir;
+        try {
+          dir = _resolveWindowsDataDir(appDataPath);
+        } catch (e) {
+          // Migration must never take startup down with it.
+          commonPrint.warn(
+            'Windows data directory resolution failed ($e); continuing '
+            'with the new directory.',
+            module: 'System',
+          );
+          dir = _ensureDir(
+            Directory(join(appDataPath, AppIdentity.dataDirName)),
+          );
         }
-      });
+        _resolvedDataDirPath = dir.path;
+        dataDir.complete(dir);
+      } else {
+        getApplicationSupportDirectory().then((value) {
+          if (system.isWindows) {
+            final dir = _resolveWindowsDataDir(value.parent.parent.path);
+            _resolvedDataDirPath = dir.path;
+            dataDir.complete(dir);
+          } else if (system.isMacOS) {
+            final dir = _resolveMacDataDir(value);
+            _resolvedDataDirPath = dir.path;
+            dataDir.complete(dir);
+          } else {
+            _resolvedDataDirPath = value.path;
+            dataDir.complete(value);
+          }
+        });
+      }
       getTemporaryDirectory().then((value) {
         tempDir.complete(value);
       });
@@ -62,21 +92,45 @@ class AppPath {
     return _instance!;
   }
 
+  /// Written into the new data directory when a legacy migration
+  /// completes, so the migration never runs again even if the user later
+  /// deletes config.json / shared_preferences.json.
+  static const _migrationMarkerName = '.migrated';
+
+  /// Files that carry user state; either one marks a directory as
+  /// already holding data (legacy data may consist of
+  /// shared_preferences.json alone, with no config.json written yet).
+  static const _migrationStateFiles = [
+    'config.json',
+    'shared_preferences.json',
+  ];
+
   /// Resolves the Windows data directory, migrating pre-0.1.3 data.
   ///
   /// New location: %APPDATA%\Zaneon (ZaneonDev for dev builds).
   /// Legacy location: %APPDATA%\com.appshub\Bettbox (BettboxDev for dev),
   /// shared by upstream Bettbox and Zaneon <= 0.1.2.
   ///
-  /// If the new directory is missing/empty and the legacy one has data,
-  /// the legacy contents are *copied* over (lock/control files skipped).
-  /// The legacy directory is never modified or deleted, so Bettbox keeps
-  /// working untouched. If the copy fails, the legacy directory is used
-  /// as-is for this run (continue reading existing data) rather than
-  /// starting empty.
+  /// Migration runs only while the new directory holds no data at all:
+  /// no .migrated marker, no config.json, no shared_preferences.json and
+  /// no other content (an empty %APPDATA%\Zaneon\Zaneon subdirectory left
+  /// by an earlier path_provider call does not count and is removed).
+  /// Once the new directory has any content it is never re-migrated, so
+  /// data written by the new version can never be overwritten by a
+  /// repeated copy of the legacy directory.
+  ///
+  /// The legacy contents are *copied* into a staging directory next to
+  /// the target (lock/control files skipped), verified there, marked
+  /// with .migrated, and only then moved into place, so a failed copy
+  /// never leaves a half-migrated data directory behind. The legacy
+  /// directory is never modified or deleted, so Bettbox keeps working
+  /// untouched. If the copy fails, this run continues with the new
+  /// directory (starting empty) and the staging directory is removed;
+  /// it never falls back to writing into the legacy directory.
   static Directory _resolveWindowsDataDir(String appDataPath) {
     final newDir = Directory(join(appDataPath, AppIdentity.dataDirName));
-    if (!_isEmptyDir(newDir)) return newDir;
+    _removeEmptyNestedArtifact(newDir);
+    if (_hasExistingData(newDir)) return newDir;
 
     final legacyCandidates = [
       Directory(
@@ -87,43 +141,177 @@ class AppPath {
         Directory(join(appDataPath, 'com.appshub.bettbox')),
     ];
     for (final legacyDir in legacyCandidates) {
-      if (_isEmptyDir(legacyDir)) continue;
+      final hasLegacyData = _migrationStateFiles.any(
+        (name) => File(join(legacyDir.path, name)).existsSync(),
+      );
+      if (!hasLegacyData) continue;
+      final stagingDir = Directory(
+        join(appDataPath, '.${AppIdentity.dataDirName}.migrating.$pid'),
+      );
       try {
-        _copyDirSync(legacyDir, newDir);
+        if (stagingDir.existsSync()) {
+          stagingDir.deleteSync(recursive: true);
+        }
+        _copyDirSync(legacyDir, stagingDir);
         // Verify the files that carry user state actually landed; if the
         // legacy dir had them but the copy does not, treat as failure.
-        for (final name in ['config.json', 'shared_preferences.json']) {
+        for (final name in _migrationStateFiles) {
           if (File(join(legacyDir.path, name)).existsSync() &&
-              !File(join(newDir.path, name)).existsSync()) {
+              !File(join(stagingDir.path, name)).existsSync()) {
             throw FileSystemException('Migration incomplete', name);
           }
         }
+        File(join(stagingDir.path, _migrationMarkerName)).writeAsStringSync(
+          'Migrated from ${legacyDir.path}\n',
+        );
+        _installMigratedDir(stagingDir, newDir);
         return newDir;
       } catch (e) {
         commonPrint.warn(
           'Windows data migration from ${legacyDir.path} failed ($e); '
-          'continuing with the legacy directory for this run.',
+          'continuing with the new directory ${newDir.path} and leaving '
+          'the legacy directory untouched.',
           module: 'System',
         );
-        return legacyDir;
+        try {
+          if (stagingDir.existsSync()) {
+            stagingDir.deleteSync(recursive: true);
+          }
+        } catch (_) {}
+        return _ensureDir(newDir);
       }
     }
-    return newDir;
+    return _ensureDir(newDir);
   }
 
-  static bool _isEmptyDir(Directory dir) {
-    if (!dir.existsSync()) return true;
+  /// macOS: bundle id changed com.appshub.bettbox -> app.zaneon in
+  /// 0.1.3, so path_provider now resolves a fresh directory. Copy the
+  /// legacy sibling directory over (staging, legacy untouched) only
+  /// while the new directory holds no data.
+  static Directory _resolveMacDataDir(Directory newDir) {
     try {
-      return dir.listSync().every((entity) {
-        final name = basename(entity.path);
-        return name == '.keep' ||
-            name.endsWith('.lock') ||
-            name.endsWith('.control.sock') ||
-            name.endsWith('.control.port');
-      });
-    } catch (_) {
-      return false;
+      if (_hasExistingData(newDir)) return newDir;
+      final legacyDir = Directory(
+        join(newDir.parent.path, 'com.appshub.bettbox'),
+      );
+      final hasLegacyData = _migrationStateFiles.any(
+        (name) => File(join(legacyDir.path, name)).existsSync(),
+      );
+      if (!hasLegacyData) return _ensureDir(newDir);
+      final stagingDir = Directory(
+        join(newDir.parent.path, '.app.zaneon.migrating.$pid'),
+      );
+      if (stagingDir.existsSync()) stagingDir.deleteSync(recursive: true);
+      _copyDirSync(legacyDir, stagingDir);
+      File(join(stagingDir.path, _migrationMarkerName)).writeAsStringSync(
+        'Migrated from ${legacyDir.path}\n',
+      );
+      _installMigratedDir(stagingDir, newDir);
+      return newDir;
+    } catch (e) {
+      commonPrint.warn(
+        'macOS data migration failed ($e); continuing with ${newDir.path}.',
+        module: 'System',
+      );
+      return _ensureDir(newDir);
     }
+  }
+
+  /// Whether [dir] already holds data that must never be re-migrated
+  /// over: a completed-migration marker, either state file, or any other
+  /// content at all.
+  static bool _hasExistingData(Directory dir) {
+    if (File(join(dir.path, _migrationMarkerName)).existsSync()) return true;
+    for (final name in _migrationStateFiles) {
+      if (File(join(dir.path, name)).existsSync()) return true;
+    }
+    if (!dir.existsSync()) return false;
+    try {
+      return dir.listSync(followLinks: false).isNotEmpty;
+    } catch (_) {
+      // Unreadable directory: assume it holds data rather than risk
+      // migrating over it.
+      return true;
+    }
+  }
+
+  /// Removes an empty nested subdirectory (%APPDATA%\Zaneon\Zaneon) left
+  /// behind when an earlier build called getApplicationSupportDirectory()
+  /// before resolving the data directory. Only an empty directory with
+  /// exactly that name is removed; anything with content is left alone
+  /// (and then counts as existing data).
+  static void _removeEmptyNestedArtifact(Directory dataDir) {
+    for (final name in {'Zaneon', AppIdentity.dataDirName}) {
+      final nested = Directory(join(dataDir.path, name));
+      try {
+        if (nested.existsSync() && nested.listSync().isEmpty) {
+          nested.deleteSync();
+        }
+      } catch (_) {}
+    }
+  }
+
+  static Directory _ensureDir(Directory dir) {
+    try {
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+    } catch (_) {}
+    return dir;
+  }
+
+  /// Moves a fully copied, verified staging directory into place.
+  ///
+  /// The target is absent or empty at this point (migration only runs
+  /// while it holds no data), but it may still exist as an empty
+  /// directory, and Windows rename cannot overwrite an existing
+  /// directory, so an empty target is deleted first and the staging
+  /// directory renamed onto its path. If the target gained content in
+  /// the meantime, entries are moved over one by one instead, with the
+  /// state files and the .migrated marker last.
+  static void _installMigratedDir(Directory stagingDir, Directory targetDir) {
+    _removeEmptyNestedArtifact(targetDir);
+    if (targetDir.existsSync() &&
+        targetDir.listSync(followLinks: false).isEmpty) {
+      targetDir.deleteSync();
+    }
+    if (!targetDir.existsSync()) {
+      stagingDir.renameSync(targetDir.path);
+      return;
+    }
+    int rank(FileSystemEntity entity) {
+      return switch (basename(entity.path)) {
+        'shared_preferences.json' => 1,
+        'config.json' => 2,
+        '.migrated' => 3,
+        _ => 0,
+      };
+    }
+
+    final entries = stagingDir.listSync(followLinks: false)
+      ..sort((a, b) {
+        final byRank = rank(a).compareTo(rank(b));
+        return byRank != 0 ? byRank : a.path.compareTo(b.path);
+      });
+    for (final entity in entries) {
+      _moveEntrySync(entity, join(targetDir.path, basename(entity.path)));
+    }
+    stagingDir.deleteSync(recursive: true);
+  }
+
+  static void _moveEntrySync(FileSystemEntity source, String destPath) {
+    if (source is Directory) {
+      if (!Directory(destPath).existsSync()) {
+        source.renameSync(destPath);
+        return;
+      }
+      for (final entity in source.listSync(followLinks: false)) {
+        _moveEntrySync(entity, join(destPath, basename(entity.path)));
+      }
+      source.deleteSync(recursive: true);
+      return;
+    }
+    final dest = File(destPath);
+    if (dest.existsSync()) dest.deleteSync();
+    source.renameSync(destPath);
   }
 
   static void _copyDirSync(Directory source, Directory target) {

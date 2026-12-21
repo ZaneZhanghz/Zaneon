@@ -65,7 +65,7 @@ extension GlobalStateScripts on GlobalState {
         ),
         'state': getCoreState(),
         'profile-id': profile?.id ?? '',
-        'profile-name': profile?.label ?? 'Bettbox',
+        'profile-name': profile?.label ?? 'Zaneon',
         'script': profile != null && _scriptActive(profile),
         'auto-run': config.appSetting.autoRun,
         'speed-notification': vpnProps.networkSpeedNotification,

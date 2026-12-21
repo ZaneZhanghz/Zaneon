@@ -464,6 +464,212 @@ class _ManagedOptionsSheetState extends ConsumerState<ManagedOptionsSheet> {
   static const _templateType = 'zaneon-managed-template';
   static const _templateVersion = 1;
 
+  /// Templates are meant to be shared, so import treats them as
+  /// untrusted input: unknown keys are refused instead of silently
+  /// dropped by fromJson, and no string anywhere may carry a file:
+  /// scheme — a route set like `domain:file:///path` (or the bare
+  /// `domain:file:path`, which a ^file:// check would miss) would
+  /// make the managed script copy that local file into the ruleset
+  /// dir. The whitelist below mirrors exactly what export writes
+  /// (ManagedProps.toJson and its nested routes/customRegions/rules),
+  /// so a normal export → import round trip is never refused.
+  static final _fileSchemePattern = RegExp(
+    r'(^|[^a-zA-Z0-9+.-])file:',
+    caseSensitive: false,
+  );
+  static final _builtinSetPattern = RegExp(r'^(geosite|geoip):(.+)$');
+  static final _builtinIconPattern = RegExp(
+    r'^[\p{L}\p{N}][\p{L}\p{N} _.\-/]*$',
+    unicode: true,
+  );
+
+  static void _rejectUnknownKeys(
+    Map<String, dynamic> map,
+    Set<String> allowed,
+  ) {
+    for (final key in map.keys) {
+      if (!allowed.contains(key)) {
+        throw FormatException('unknown template key: $key');
+      }
+    }
+  }
+
+  static void _rejectFileUrls(Object? value) {
+    if (value is String) {
+      if (_fileSchemePattern.hasMatch(value)) {
+        throw const FormatException('template contains a file: reference');
+      }
+    } else if (value is Map) {
+      for (final entry in value.entries) {
+        _rejectFileUrls(entry.key);
+        _rejectFileUrls(entry.value);
+      }
+    } else if (value is List) {
+      for (final item in value) {
+        _rejectFileUrls(item);
+      }
+    }
+  }
+
+  /// One route set key: a built-in `geosite:`/`geoip:` catalog key,
+  /// or a custom `domain:`/`ipcidr:` rule set whose URL is http(s)
+  /// with a host. A file: scheme in any position is refused outright.
+  static void _validateTemplateSet(Object? value) {
+    if (value is! String || value.trim().isEmpty) {
+      throw const FormatException('template route set is not a string');
+    }
+    final key = value.trim();
+    final custom = CustomRuleSet.parse(key);
+    if (custom != null) {
+      final uri = Uri.tryParse(custom.url.trim());
+      if (uri?.scheme.toLowerCase() == 'file') {
+        throw const FormatException(
+          'template route set uses a file: reference',
+        );
+      }
+      if (uri == null ||
+          (uri.scheme != 'http' && uri.scheme != 'https') ||
+          uri.host.isEmpty) {
+        throw FormatException('template route set is not http(s): $key');
+      }
+      return;
+    }
+    final builtin = _builtinSetPattern.firstMatch(key);
+    if (builtin != null) {
+      final tag = builtin.group(2)!.trim();
+      if (tag.isEmpty ||
+          tag.contains(RegExp(r'\s')) ||
+          _fileSchemePattern.hasMatch(tag) ||
+          tag.toLowerCase().startsWith('file:')) {
+        throw FormatException('template route set is invalid: $key');
+      }
+      return;
+    }
+    throw FormatException('unknown template route set: $key');
+  }
+
+  /// route.icon: a built-in icon name/path (e.g. `OpenAI.svg`,
+  /// `flag/Hong_Kong.svg` — what routeIconValue exports) or an
+  /// http(s) URL with a host. Anything else (file:, data:, absolute
+  /// or parent paths, other schemes) is refused.
+  static void _validateTemplateIcon(Object? value) {
+    if (value == null) return;
+    if (value is! String) {
+      throw const FormatException('template route icon is not a string');
+    }
+    final icon = value.trim();
+    if (icon.isEmpty) return;
+    final uri = Uri.tryParse(icon);
+    if (uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
+      return;
+    }
+    if (!_builtinIconPattern.hasMatch(icon) || icon.contains('..')) {
+      throw FormatException('template route icon is not allowed: $icon');
+    }
+  }
+
+  static void _validateTemplateProps(Map<String, dynamic> props) {
+    _rejectUnknownKeys(props, const {
+      'options',
+      'syncedVersion',
+      'routes',
+      'order',
+      'removed',
+      'regions',
+      'customRegions',
+      'rules',
+    });
+    void checkItems(String field, Set<String> allowed) {
+      final items = props[field];
+      if (items == null) return;
+      if (items is! List) {
+        throw FormatException('template $field is not a list');
+      }
+      for (final item in items) {
+        if (item is! Map) {
+          throw FormatException('template $field item is not an object');
+        }
+        _rejectUnknownKeys(Map<String, dynamic>.from(item), allowed);
+      }
+    }
+
+    void checkStringList(String field) {
+      final items = props[field];
+      if (items == null) return;
+      if (items is! List || items.any((item) => item is! String)) {
+        throw FormatException('template $field is not a string list');
+      }
+    }
+
+    checkItems('routes', const {
+      'id',
+      'name',
+      'icon',
+      'sets',
+      'target',
+      'enabled',
+    });
+    checkItems('customRegions', const {'name', 'regex'});
+    checkItems('rules', const {'id', 'value'});
+    checkStringList('order');
+    checkStringList('removed');
+    checkStringList('regions');
+
+    final options = props['options'];
+    if (options != null &&
+        (options is! Map ||
+            options.entries.any(
+              (entry) => entry.key is! String || entry.value is! bool,
+            ))) {
+      throw const FormatException('template options is not a bool map');
+    }
+    if (props['syncedVersion'] != null && props['syncedVersion'] is! String) {
+      throw const FormatException('template syncedVersion is not a string');
+    }
+
+    final routes = props['routes'];
+    if (routes is List) {
+      for (final route in routes) {
+        if (route is! Map) continue;
+        _validateTemplateIcon(route['icon']);
+        final sets = route['sets'];
+        if (sets != null) {
+          if (sets is! List) {
+            throw const FormatException('template route sets is not a list');
+          }
+          for (final set in sets) {
+            _validateTemplateSet(set);
+          }
+        }
+      }
+    }
+
+    final customRegions = props['customRegions'];
+    if (customRegions is List) {
+      for (final region in customRegions) {
+        if (region is! Map) continue;
+        final name = region['name'];
+        final regex = region['regex'];
+        if (name is! String || regex is! String) {
+          throw const FormatException(
+            'template custom region needs name/regex strings',
+          );
+        }
+        try {
+          RegExp(regex);
+        } on FormatException {
+          throw FormatException(
+            'template custom region regex is invalid: $name',
+          );
+        }
+      }
+    }
+
+    _rejectFileUrls(props);
+  }
+
   /// Templates carry only managed-aggregation settings (options,
   /// routes, order, regions, rules) — never subscription URLs, nodes
   /// or secrets — so they are safe to share for trial setups.
@@ -497,9 +703,14 @@ class _ManagedOptionsSheetState extends ConsumerState<ManagedOptionsSheet> {
     if (file == null || !mounted) return;
     final ManagedProps imported;
     try {
+      // A template is small JSON; check the picked file's length
+      // before reading it into memory at all, then re-check the
+      // bytes actually read (the reported length can lie).
+      if (await file.xFile.length() > 256 * 1024 ||
+          file.size > 256 * 1024) {
+        throw const FormatException('template file too large');
+      }
       final bytes = await file.readAsBytes();
-      // A template is small JSON; refuse oversized files outright
-      // instead of decoding them into memory.
       if (bytes.length > 256 * 1024) {
         throw const FormatException('template file too large');
       }
@@ -508,11 +719,21 @@ class _ManagedOptionsSheetState extends ConsumerState<ManagedOptionsSheet> {
         throw const FormatException('template is not a JSON object');
       }
       final map = Map<String, dynamic>.from(decoded);
-      final props = map['type'] == _templateType ? map['props'] : map;
-      if (props is! Map) {
-        throw const FormatException('template props missing');
+      final Map<String, dynamic> props;
+      if (map['type'] == _templateType) {
+        _rejectUnknownKeys(map, const {'type', 'version', 'props'});
+        if (map['version'] != _templateVersion) {
+          throw const FormatException('unsupported template version');
+        }
+        if (map['props'] is! Map) {
+          throw const FormatException('template props missing');
+        }
+        props = Map<String, dynamic>.from(map['props'] as Map);
+      } else {
+        props = map;
       }
-      imported = ManagedProps.fromJson(Map<String, dynamic>.from(props));
+      _validateTemplateProps(props);
+      imported = ManagedProps.fromJson(props);
     } catch (e) {
       if (!mounted) return;
       await globalState.showMessage(
@@ -529,8 +750,14 @@ class _ManagedOptionsSheetState extends ConsumerState<ManagedOptionsSheet> {
         text:
             '导入配置模板将覆盖当前托管选项'
             '（${imported.routes.length} 条自定义路由、'
-            '${imported.rules.length} 条规则）/ '
-            'Importing replaces current managed options.',
+            '${imported.rules.length} 条规则）。'
+            '只导入可信来源的模板；模板可包含远程规则集地址'
+            '与自定义地区正则，应用后会在生成配置时生效。/ '
+            'Importing replaces current managed options. '
+            'Only import templates from trusted sources: a template '
+            'can carry remote rule-set URLs and custom region '
+            'regexes, which take effect when the config is '
+            'generated.',
       ),
     );
     if (res != true || !mounted) return;

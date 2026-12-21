@@ -9,20 +9,11 @@ forked from Bettbox (GPL-3.0).
 
 | File | Font | License |
 | --- | --- | --- |
-| `Sacramento-Regular.ttf` | Sacramento | SIL Open Font License 1.1 |
 | `JetBrainsMono-Regular.ttf` | JetBrains Mono | SIL Open Font License 1.1 |
 | `Twemoji.Mozilla.ttf` | Twemoji (Mozilla COLRv0 build) | CC BY 4.0 (artwork) / Apache-2.0 (build code) |
 | `HarmonyOS_Sans_SC_Regular.ttf` | HarmonyOS Sans SC | HarmonyOS Sans Fonts License Agreement (Huawei) |
 
 ---
-
-## Sacramento
-
-- Copyright (c) 2012 by Brian J. Bonislawsky DBA Astigmatic (AOETI)
-  (astigma@astigmatic.com), with Reserved Font Name "Sacramento".
-- Source: Google Fonts — https://fonts.google.com/specimen/Sacramento
-  (repository: https://github.com/google/fonts/tree/main/ofl/sacramento)
-- License: SIL Open Font License, Version 1.1 (full text below).
 
 ## JetBrains Mono
 
@@ -218,3 +209,5 @@ IN NO EVENT SHALL LICENSOR BE LIABLE FOR ANY DIRECT OR INDIRECT,
 SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING FROM THE USE OF
 THE HARMONYOS SANS FONTS.
 ```
+
+| Icons.ttf | Project-owned placeholder icon (generated with IcoMoon) | No third-party license |

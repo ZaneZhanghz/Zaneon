@@ -186,15 +186,110 @@ class Build {
     return digest.toString();
   }
 
-  /// Pinned Mihomo core baseline. Bump together with `coreVersion` in
-  /// lib/common/constant.dart during a deliberate core sync; the build
-  /// never resolves `latest` and never falls back to `alpha`, so the
-  /// shipped core cannot drift from what the About page displays.
-  static const pinnedCoreVersion = '1.19.35';
+  /// Pinned Mihomo core baseline, read from core/CORE_PIN.txt — the
+  /// single source of truth, deliberately not a hard-coded constant
+  /// here. The build never resolves `latest` and never falls back
+  /// to `alpha`, so the shipped core cannot drift from what the
+  /// About page displays. A missing, empty or malformed pin file
+  /// throws (fail closed): there is no default to fall back to.
+  static Future<String> _pinnedCoreVersion() async {
+    final file = File(join(current, 'core', 'CORE_PIN.txt'));
+    if (!await file.exists()) {
+      throw StateError(
+        'core/CORE_PIN.txt is missing; cannot verify the pinned '
+        'core version. Restore it before building.',
+      );
+    }
+    final content = await file.readAsString();
+    if (content.trim().isEmpty) {
+      throw StateError(
+        'core/CORE_PIN.txt is empty; cannot verify the pinned '
+        'core version.',
+      );
+    }
+    final pin = <String, String>{};
+    for (final rawLine in content.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty || line.startsWith('#')) continue;
+      final match = RegExp(r'^([a-z_]+)=(\S+)$').firstMatch(line);
+      if (match == null) {
+        throw StateError(
+          'core/CORE_PIN.txt is malformed: "$line" is not key=value.',
+        );
+      }
+      final key = match.group(1)!;
+      if (pin.containsKey(key)) {
+        throw StateError('core/CORE_PIN.txt repeats key "$key".');
+      }
+      pin[key] = match.group(2)!;
+    }
+    // Every pinned field must be present and well-formed, so a
+    // truncated or hand-mangled pin fails here instead of in CI.
+    final version = pin['core_version'];
+    if (version == null ||
+        !RegExp(
+          r'^v?\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$',
+        ).hasMatch(version)) {
+      throw StateError(
+        'core/CORE_PIN.txt has no valid core_version '
+        '(got: ${version ?? 'missing'}).',
+      );
+    }
+    for (final key in const [
+      'clash_meta_tree',
+      'core_go_mod',
+      'core_go_sum',
+      'clash_meta_go_sum',
+    ]) {
+      final value = pin[key];
+      if (value == null || !RegExp(r'^[0-9a-f]{40}$').hasMatch(value)) {
+        throw StateError(
+          'core/CORE_PIN.txt has no valid $key '
+          '(got: ${value ?? 'missing'}); expected a 40-hex git object.',
+        );
+      }
+    }
+    return _normalizeCoreVersion(version);
+  }
 
   static String _normalizeCoreVersion(String version) {
     final trimmed = version.trim();
     return trimmed.startsWith('v') ? trimmed.substring(1) : trimmed;
+  }
+
+  /// Verify a freshly built core carries the pinned version, without
+  /// executing it (it may be cross-compiled for another OS/arch):
+  /// `go version -m` reads the build info, whose -ldflags setting
+  /// records the -X constant.Version injection. Runs inside
+  /// buildCore, i.e. before any packaging/upload step, and throws on
+  /// any mismatch — no skip, no continue-on-error equivalent.
+  static Future<void> _verifyBuiltCoreVersion(
+    String outPath,
+    String expectedVersion,
+  ) async {
+    final result = await Process.run('go', [
+      'version',
+      '-m',
+      outPath,
+    ], runInShell: true);
+    if (result.exitCode != 0) {
+      throw StateError(
+        'go version -m $outPath failed (exit ${result.exitCode}): '
+        '${result.stderr}. Cannot verify the built core version.',
+      );
+    }
+    final output = result.stdout.toString();
+    final injected = RegExp(
+      'constant\\.Version=${RegExp.escape(expectedVersion)}(?=[\\s"\']|\$)',
+    );
+    if (!output.contains('-ldflags') || !injected.hasMatch(output)) {
+      throw StateError(
+        'Built core $outPath does not carry '
+        'constant.Version=$expectedVersion in its build info; '
+        'refusing to package a core that drifted from the pin.',
+      );
+    }
+    print('Verified core $outPath: constant.Version=$expectedVersion');
   }
 
   static Future<String> _declaredCoreVersion() async {
@@ -214,6 +309,7 @@ class Build {
   }
 
   static Future<String> resolveCoreVersion({String? explicitVersion}) async {
+    final pinned = await _pinnedCoreVersion();
     final explicit = explicitVersion?.trim();
     final envVersion = Platform.environment['CORE_VERSION']?.trim();
     final resolved = _normalizeCoreVersion(
@@ -221,14 +317,14 @@ class Build {
           ? explicit
           : envVersion != null && envVersion.isNotEmpty
           ? envVersion
-          : pinnedCoreVersion,
+          : pinned,
     );
 
     final declared = await _declaredCoreVersion();
-    if (declared != pinnedCoreVersion) {
+    if (declared != pinned) {
       throw StateError(
         'Core version drift: lib/common/constant.dart declares '
-        'coreVersion=$declared but setup.dart pins $pinnedCoreVersion. '
+        'coreVersion=$declared but core/CORE_PIN.txt pins $pinned. '
         'Update both together during a core sync.',
       );
     }
@@ -330,6 +426,9 @@ class Build {
         environment: env,
         workingDirectory: _coreDir,
       );
+      // Fail closed before packaging: the artifact about to be
+      // bundled must prove it carries the pinned version.
+      await _verifyBuiltCoreVersion(outPath, resolvedVersion);
       final marker = File(tagsMarkerPath(item));
       marker.parent.createSync(recursive: true);
       marker.writeAsStringSync(buildTags);

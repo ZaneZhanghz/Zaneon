@@ -22,7 +22,12 @@ class Preferences {
       await sharedPreferencesCompleter.future != null;
 
   Preferences._internal() {
-    if (appPath.isPortable) {
+    // Windows always uses the file store inside the data directory. The
+    // platform default would write to path_provider's
+    // %APPDATA%\Zaneon\Zaneon instead, split from the data directory
+    // (%APPDATA%\Zaneon) that migration populates, so migrated
+    // preferences would never be read.
+    if (appPath.isPortable || Platform.isWindows) {
       SharedPreferencesStorePlatform.instance = _FilePreferencesStore(
         appPath.sharedPreferencesPath,
       );

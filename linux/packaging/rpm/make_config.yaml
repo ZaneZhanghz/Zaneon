@@ -1,8 +1,9 @@
 display_name: Zaneon
 
-packager: appshub
-packagerEmail: appshubcc@gmail.com
-license: Other
+packager: Zaneon
+packagerEmail: ZaneZhanghz@users.noreply.github.com
+url: https://github.com/ZaneZhanghz/Zaneon
+license: GPL-3.0-or-later
 
 priority: optional
 section: x11
@@ -14,7 +15,7 @@ requires:
   - '(/usr/sbin/setcap or /usr/bin/setcap)'
 
 keywords:
-  - Bettbox
+  - Zaneon
   - Clash
   - ClashMeta
   - Proxy
@@ -24,10 +25,10 @@ generic_name: Zaneon
 group: Applications/Internet
 
 startup_notify: true
-startup_wm_class: com.appshub.bettbox
+startup_wm_class: app.zaneon
 
 extra_files:
-  linux/packaging/polkit/90-bettbox.rules: usr/share/polkit-1/rules.d/90-bettbox.rules
+  linux/packaging/polkit/90-zaneon.rules: usr/share/polkit-1/rules.d/90-zaneon.rules
 
 install: |
   mkdir -p %{buildroot}%{_bindir}

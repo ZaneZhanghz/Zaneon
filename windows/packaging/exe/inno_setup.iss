@@ -3,9 +3,16 @@
 ; installation: a pre-existing Bettbox uninstall entry, its install
 ; directory and its %APPDATA%\com.appshub\Bettbox data are left untouched
 ; and must be removed manually via Bettbox's own uninstaller if desired.
-; Zaneon <= 0.1.2 used the same AppId, so upgrading those is in-place;
-; stale Bettbox.exe/BettboxCore.exe/BettboxHelperService.exe files from
-; such an install are removed in CurStepChanged below.
+; v0.1.2 already used this AppId, so upgrading it is in-place and Inno
+; takes over its uninstall entry automatically. v0.1.1 and earlier used
+; the legacy AppId 728B3532-C74B-4870-9068-BE70FE1LITES; that uninstall
+; entry is removed below only when its InstallLocation is this same
+; install directory. Stale Bettbox.exe/BettboxCore.exe/
+; BettboxHelperService.exe files from such an install are likewise
+; removed, legacy processes are killed only when their executable path
+; is inside this install directory, and the legacy BettboxHelperService
+; is deleted only when its ImagePath points into this directory, never
+; when they belong to a separate Bettbox installation elsewhere.
 [Setup]
 AppId={{APP_ID}}
 AppVersion={{APP_VERSION}}
@@ -27,7 +34,7 @@ PrivilegesRequired={{PRIVILEGES_REQUIRED}}
 ArchitecturesAllowed={{ARCH}}
 ArchitecturesInstallIn64BitMode={{ARCH}}
 CloseApplications=yes
-CloseApplicationsFilter={{EXECUTABLE_NAME}},{{CORE_EXECUTABLE_NAME}},{{HELPER_EXECUTABLE_NAME}}
+CloseApplicationsFilter={{EXECUTABLE_NAME}},{{CORE_EXECUTABLE_NAME}},{{HELPER_EXECUTABLE_NAME}},Bettbox.exe,BettboxCore.exe,BettboxHelperService.exe
 SetupLogging=yes
 
 [Code]
@@ -285,6 +292,97 @@ begin
   
 end;
 
+function LegacyExecutablePresent: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\Bettbox.exe')) or
+    FileExists(ExpandConstant('{app}\BettboxCore.exe')) or
+    FileExists(ExpandConstant('{app}\BettboxHelperService.exe'));
+end;
+
+function NormalizeDirPath(Path: String): String;
+begin
+  Result := Lowercase(Trim(Path));
+  while (Length(Result) > 3) and (Result[Length(Result)] = '\') do
+    Delete(Result, Length(Result), 1);
+end;
+
+function ImagePathInAppDir(ImagePath: String): Boolean;
+var
+  CleanPath: String;
+begin
+  // ImagePath is an absolute path, possibly quoted and possibly followed
+  // by arguments. It counts as ours only when it starts with this
+  // install directory (a substring match anywhere could be fooled by a
+  // longer path that merely contains the install directory).
+  CleanPath := Trim(ImagePath);
+  if (Length(CleanPath) > 0) and (CleanPath[1] = '"') then
+    Delete(CleanPath, 1, 1);
+  Result := Pos(NormalizeDirPath(ExpandConstant('{app}')) + '\',
+    Lowercase(CleanPath)) = 1;
+end;
+
+procedure DeleteLegacyHelperService;
+var
+  ResultCode: Integer;
+  ImagePath: String;
+begin
+  // Zaneon <= 0.1.2 registered its helper as BettboxHelperService. Delete
+  // that service only when its ImagePath points into this install
+  // directory; a BettboxHelperService belonging to a separate Bettbox
+  // installation elsewhere must keep running untouched.
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
+      'SYSTEM\CurrentControlSet\Services\BettboxHelperService',
+      'ImagePath', ImagePath) then
+    Exit;
+  if not ImagePathInAppDir(ImagePath) then
+  begin
+    Log('Keeping BettboxHelperService: ImagePath is outside the install ' +
+      'directory: ' + ImagePath);
+    Exit;
+  end;
+  Exec('sc', 'stop BettboxHelperService', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('sc', 'delete BettboxHelperService', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // Re-confirm: a service that was still running is only marked for
+  // deletion and its registry key survives until it exits or reboots.
+  if RegQueryStringValue(HKEY_LOCAL_MACHINE,
+      'SYSTEM\CurrentControlSet\Services\BettboxHelperService',
+      'ImagePath', ImagePath) and ImagePathInAppDir(ImagePath) then
+    Log('WARNING: BettboxHelperService still registered after delete ' +
+      'attempt (ImagePath: ' + ImagePath + '); it may be pending ' +
+      'deletion until the process exits or the machine reboots.');
+end;
+
+procedure StopLegacyProcesses;
+var
+  ResultCode: Integer;
+  AppDir: String;
+  Script: String;
+  TempScriptPath: String;
+begin
+  // Kill by executable path, not by image name: taskkill /im would also
+  // kill a coexisting Bettbox installed in another directory. No
+  // graceful --exit either, since the legacy control channel is shared
+  // with Bettbox. Runs unconditionally (not gated on the legacy exe
+  // files still being present) so a legacy process whose file was
+  // already deleted is still stopped before files are copied/removed.
+  AppDir := ExpandConstant('{app}');
+  StringChangeEx(AppDir, '''', '''''', True);
+  Script :=
+    '$ErrorActionPreference = ''SilentlyContinue'';' + #13#10 +
+    '$appDir = ''' + AppDir + ''';' + #13#10 +
+    'foreach ($name in @(''Bettbox'', ''BettboxCore'', ''BettboxHelperService'')) {' + #13#10 +
+    '  Get-Process -Name $name -ErrorAction SilentlyContinue |' + #13#10 +
+    '    Where-Object { $_.Path -and $_.Path.StartsWith($appDir + ''\'', [System.StringComparison]::OrdinalIgnoreCase) } |' + #13#10 +
+    '    Stop-Process -Force -ErrorAction SilentlyContinue' + #13#10 +
+    '}';
+  TempScriptPath := ExpandConstant('{tmp}\stop_legacy_zaneon.ps1');
+  SaveStringToFile(TempScriptPath, Script, False);
+  Exec('powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -File "' + TempScriptPath + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  DeleteFile(TempScriptPath);
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := True;
@@ -292,6 +390,8 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  DeleteLegacyHelperService;
+  StopLegacyProcesses;
   ForceKillProcesses(False);
   Result := '';
 end;
@@ -317,27 +417,101 @@ procedure RemoveStaleLegacyExecutables;
 var
   StaleFiles: TArrayOfString;
   i: Integer;
+  Attempt: Integer;
 begin
-  { Zaneon <= 0.1.2 shipped Bettbox.exe / BettboxCore.exe /
-    BettboxHelperService.exe in this same install directory (same AppId).
-    Remove those stale copies so they cannot be launched by old shortcuts;
-    this only touches {app}, never a separate Bettbox installation. }
+  // Zaneon <= 0.1.2 shipped Bettbox.exe / BettboxCore.exe /
+  // BettboxHelperService.exe in this same install directory. Remove
+  // those stale copies so they cannot be launched by old shortcuts;
+  // this only touches the install directory, never a separate Bettbox
+  // installation. Deletion is retried and re-confirmed: if a legacy
+  // process survived the kill in PrepareToInstall, DeleteFile fails
+  // silently while the image is locked, so a file that is still there
+  // after the retries is logged instead of passing unnoticed.
   SetArrayLength(StaleFiles, 3);
   StaleFiles[0] := ExpandConstant('{app}\Bettbox.exe');
   StaleFiles[1] := ExpandConstant('{app}\BettboxCore.exe');
   StaleFiles[2] := ExpandConstant('{app}\BettboxHelperService.exe');
   for i := 0 to GetArrayLength(StaleFiles)-1 do
   begin
-    if FileExists(StaleFiles[i]) then
+    Attempt := 0;
+    while FileExists(StaleFiles[i]) and (Attempt < 5) do
+    begin
       DeleteFile(StaleFiles[i]);
+      if FileExists(StaleFiles[i]) then
+        Sleep(400);
+      Attempt := Attempt + 1;
+    end;
+    if FileExists(StaleFiles[i]) then
+      Log('WARNING: stale legacy file still present after delete ' +
+        'retries: ' + StaleFiles[i]);
   end;
+end;
+
+procedure CleanLegacyUninstallEntriesIn(RootKey: Integer; SubKey: String);
+var
+  KeyNames: TArrayOfString;
+  i: Integer;
+  FullKey: String;
+  InstallLocation: String;
+begin
+  // Zaneon <= 0.1.1 used the legacy AppId
+  // 728B3532-C74B-4870-9068-BE70FE1LITES, so its uninstall entry
+  // survives next to the current one (v0.1.2 and later share the
+  // current AppId and are taken over by Inno automatically). Remove
+  // exactly that entry, and only when its InstallLocation is this same
+  // install directory (trailing backslash and case ignored); an entry
+  // pointing elsewhere, or with no InstallLocation to verify, is kept.
+  // No other uninstall entries are scanned or touched.
+  SetArrayLength(KeyNames, 2);
+  KeyNames[0] := '{728B3532-C74B-4870-9068-BE70FE1LITES}_is1';
+  KeyNames[1] := '728B3532-C74B-4870-9068-BE70FE1LITES_is1';
+  for i := 0 to GetArrayLength(KeyNames) - 1 do
+  begin
+    FullKey := SubKey + '\' + KeyNames[i];
+    if not RegQueryStringValue(RootKey, FullKey,
+        'InstallLocation', InstallLocation) then
+      Continue;
+    if NormalizeDirPath(InstallLocation) <>
+        NormalizeDirPath(ExpandConstant('{app}')) then
+    begin
+      Log('Keeping legacy uninstall entry ' + FullKey +
+        ': InstallLocation "' + InstallLocation +
+        '" is not the install directory.');
+      Continue;
+    end;
+    Log('Removing legacy uninstall entry ' + FullKey +
+      ' (InstallLocation matches the install directory).');
+    RegDeleteKeyIncludingSubkeys(RootKey, FullKey);
+  end;
+end;
+
+procedure CleanLegacyUninstallEntries;
+begin
+  CleanLegacyUninstallEntriesIn(HKEY_LOCAL_MACHINE,
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall');
+  CleanLegacyUninstallEntriesIn(HKEY_LOCAL_MACHINE,
+    'Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall');
+  CleanLegacyUninstallEntriesIn(HKEY_CURRENT_USER,
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+    // Re-confirm the legacy cleanup after files are copied:
+    // PrepareToInstall already killed legacy processes and deleted the
+    // legacy service before copying, but a process that survived (or
+    // was relaunched) would silently block deletion of the stale
+    // executables, so stop/delete once more and verify the resulting
+    // file and service state (warnings go to the setup log).
+    StopLegacyProcesses;
+    DeleteLegacyHelperService;
     RemoveStaleLegacyExecutables;
+    if LegacyExecutablePresent then
+      Log('WARNING: legacy Bettbox executables are still present in ' +
+        'the install directory after ssPostInstall cleanup.');
+    CleanLegacyUninstallEntries;
     RegisterHelperService;
   end;
 end;

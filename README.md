@@ -4,7 +4,11 @@
 script override engine, and built-in network diagnostics — with a UI design
 inspired by FlClash.
 
-> Status: early development (v0.0.1). Not yet recommended for daily use.
+> Status: early development (current pre-release: v0.1.3-pre). Not yet
+> recommended for daily use. Note: release tags carry a `v` prefix
+> (e.g. `v0.1.3-pre`) while the version shown in-app does not
+> (e.g. `0.1.3-pre`); external panels/scripts parsing the version should
+> accept both forms.
 
 ## Based on
 

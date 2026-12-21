@@ -1,8 +1,8 @@
 display_name: Zaneon
-package_name: Bettbox
+package_name: zaneon
 maintainer:
-  name: appshub
-  email: appshubcc@gmail.com
+  name: Zaneon
+  email: ZaneZhanghz@users.noreply.github.com
 
 priority: optional
 section: x11
@@ -16,7 +16,7 @@ dependencies:
   - libcap2-bin
 
 keywords:
-  - Bettbox
+  - Zaneon
   - Clash
   - ClashMeta
   - Mihomo
@@ -28,14 +28,14 @@ categories:
   - Network
 
 startup_notify: true
-startup_wm_class: com.appshub.bettbox
+startup_wm_class: app.zaneon
 
 extra_files:
-  linux/packaging/polkit/90-bettbox.rules: usr/share/polkit-1/rules.d/90-bettbox.rules
+  linux/packaging/polkit/90-zaneon.rules: usr/share/polkit-1/rules.d/90-zaneon.rules
 
 postinstall_scripts:
   - |
-    CORE_PATH="/usr/share/Bettbox/ZaneonCore"
+    CORE_PATH="/usr/share/Zaneon/ZaneonCore"
     if [ -f "$CORE_PATH" ]; then
       setcap 'cap_net_admin,cap_net_bind_service,cap_net_raw,cap_sys_ptrace=+ep' "$CORE_PATH" && sync
     fi

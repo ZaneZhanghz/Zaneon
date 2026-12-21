@@ -2,6 +2,57 @@ import 'package:bett_box/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('parses GeoJS response', () {
+    final info = IpInfo.fromJson({
+      'ip': '203.0.113.9',
+      'country': 'Hong Kong',
+      'country_code': 'HK',
+      'country_code3': 'HKG',
+      'region': 'Hong Kong',
+      'city': 'Central',
+      'organization': 'HKT',
+      'asn': 4760,
+    });
+    expect(info.ip, '203.0.113.9');
+    expect(info.countryCode, 'HK');
+    expect(info.country, 'Hong Kong');
+    expect(info.province, 'Hong Kong');
+    expect(info.city, 'Central');
+    expect(info.isp, 'HKT');
+    expect(info.asName, 'HKT');
+    expect(info.asn, 'AS4760');
+  });
+
+  test('parses ipapi.co response', () {
+    final info = IpInfo.fromJson({
+      'ip': '203.0.113.9',
+      'country': 'HK',
+      'country_name': 'Hong Kong',
+      'country_code': 'HK',
+      'country_code_iso3': 'HKG',
+      'region': 'Central and Western',
+      'city': 'Central',
+      'org': 'HKT',
+      'asn': 'AS4760',
+      'continent_code': 'AS',
+    });
+    expect(info.ip, '203.0.113.9');
+    expect(info.countryCode, 'HK');
+    expect(info.country, 'Hong Kong');
+    expect(info.province, 'Central and Western');
+    expect(info.city, 'Central');
+    expect(info.isp, 'HKT');
+    expect(info.asName, 'HKT');
+    expect(info.asn, 'AS4760');
+  });
+
+  test('ipapi.co error payload (429 body) throws', () {
+    expect(
+      () => IpInfo.fromJson({'error': true, 'reason': 'RateLimited'}),
+      throwsFormatException,
+    );
+  });
+
   test('parses uapis myip response', () {
     final info = IpInfo.fromJson({
       'ip': '183.137.128.1',

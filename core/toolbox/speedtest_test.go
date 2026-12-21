@@ -504,25 +504,42 @@ func TestSpeedTesterResolvesExitIP(t *testing.T) {
 }
 
 func TestSpeedTesterProbeFetchesExitInfo(t *testing.T) {
-	var gotQuery string
+	var gotPath, gotQuery string
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
 		gotQuery = r.URL.RawQuery
-		_, _ = w.Write([]byte(`{"status":"success","country":"Hong Kong","countryCode":"HK","city":"Central","isp":"HKT","query":"203.0.113.9"}`))
+		// GeoJS shape (primary source).
+		_, _ = w.Write([]byte(`{"ip":"203.0.113.9","country":"Hong Kong","country_code":"HK","country_code3":"HKG","region":"Hong Kong","city":"Central","organization":"HKT","asn":4760}`))
 	}))
 	t.Cleanup(api.Close)
-	old := speedTestExitInfoURL
-	speedTestExitInfoURL = api.URL + "/json/"
-	t.Cleanup(func() { speedTestExitInfoURL = old })
+	old := speedTestExitInfoURLs
+	speedTestExitInfoURLs = []string{api.URL + "/v1/ip/geo.json"}
+	t.Cleanup(func() { speedTestExitInfoURLs = old })
 
 	tester := newTestSpeedTester(newSpeedTestServer(t))
 	tester.params.Lang = "zh-CN"
 	tester.probeOnly(context.Background())
 	state := tester.snapshot()
-	if gotQuery != "lang=zh-CN" || !strings.Contains(string(state.ExitInfo), "203.0.113.9") {
-		t.Fatalf("exit info not fetched: query=%q info=%s", gotQuery, state.ExitInfo)
+	if gotPath != "/v1/ip/geo.json" || gotQuery != "" ||
+		!strings.Contains(string(state.ExitInfo), "203.0.113.9") {
+		t.Fatalf("exit info not fetched: path=%q query=%q info=%s", gotPath, gotQuery, state.ExitInfo)
 	}
 
-	speedTestExitInfoURL = "http://127.0.0.1:1/json/"
+	// A 429 from the first source (ipapi.co rate limiting) falls
+	// through to the next source instead of failing the probe.
+	limited := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"error":true,"reason":"RateLimited"}`))
+	}))
+	t.Cleanup(limited.Close)
+	speedTestExitInfoURLs = []string{limited.URL + "/json/", api.URL + "/v1/ip/geo.json"}
+	fallback := newTestSpeedTester(newSpeedTestServer(t))
+	fallback.probeOnly(context.Background())
+	if state := fallback.snapshot(); !strings.Contains(string(state.ExitInfo), "203.0.113.9") {
+		t.Fatalf("429 must continue to the next source: info=%s", state.ExitInfo)
+	}
+
+	speedTestExitInfoURLs = []string{"http://127.0.0.1:1/v1/ip/geo.json"}
 	failing := newTestSpeedTester(newSpeedTestServer(t))
 	failing.probeOnly(context.Background())
 	if state := failing.snapshot(); state.ExitInfo != nil || state.Error != "" {

@@ -331,11 +331,24 @@ class ProfileInfo extends ConsumerWidget {
                           SizedBox.expand(
                             child: _UsageRing(segments: segments),
                           ),
-                          Text(
-                            '${(ratio * 100).round()}%',
-                            style: context.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.w600,
+                          // Scale down instead of touching the ring
+                          // stroke at three digits (100%) or large
+                          // text scales; 5dp each side leaves the
+                          // 30dp inner diameter of the 40dp ring.
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${(ratio * 100).round()}%',
+                                maxLines: 1,
+                                style: context.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -401,9 +414,22 @@ class ProfileInfo extends ConsumerWidget {
                       SizedBox.expand(
                         child: _UsageRing(segments: usage?.segments ?? []),
                       ),
-                      Text(
-                        ratio == null ? '—' : '${(ratio * 100).round()}%',
-                        style: context.textTheme.labelSmall,
+                      // FittedBox scaleDown inside the 34dp inner
+                      // diameter (44dp ring, 5dp each side), so the
+                      // percent shrinks instead of clipping at large
+                      // text scales.
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            ratio == null
+                                ? '—'
+                                : '${(ratio * 100).round()}%',
+                            maxLines: 1,
+                            style: context.textTheme.labelSmall,
+                          ),
+                        ),
                       ),
                     ],
                   ),

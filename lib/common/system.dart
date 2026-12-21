@@ -328,7 +328,7 @@ class System {
 
   static const _setcapFailedExit = 12;
 
-  static const _polkitRuleFileName = '90-bettbox.rules';
+  static const _polkitRuleFileName = '90-zaneon.rules';
 
   static const _legacyPolkitRuleFileName = '99-bettbox.rules';
 

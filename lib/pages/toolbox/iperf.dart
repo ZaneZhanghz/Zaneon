@@ -31,7 +31,7 @@ String buildIperfLink({
   required int port,
   required String name,
 }) => Uri(
-  scheme: 'bettbox',
+  scheme: 'zaneon',
   host: 'iperf',
   queryParameters: {
     'addr': hosts.join(','),
@@ -42,7 +42,11 @@ String buildIperfLink({
 
 IperfTarget? parseIperfLink(String value) {
   final uri = Uri.tryParse(value.trim());
-  if (uri == null || uri.scheme != 'bettbox' || uri.host != 'iperf') {
+  // Generate zaneon:// links; still parse legacy bettbox:// QR
+  // codes from older builds / a coexisting Bettbox.
+  if (uri == null ||
+      (uri.scheme != 'zaneon' && uri.scheme != 'bettbox') ||
+      uri.host != 'iperf') {
     return null;
   }
   final hosts = (uri.queryParameters['addr'] ?? '')

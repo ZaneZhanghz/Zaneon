@@ -200,9 +200,17 @@ extension AppControllerProfiles on AppController {
         'profile is being edited, unsaved changes preserved',
         module: 'Profile',
       );
-      _ref
-          .read(profilesProvider.notifier)
-          .setProfile(profile.copyWith(isUpdating: false));
+      // Write back onto the latest stored profile, not the caller's
+      // snapshot, so fields changed meanwhile are not clobbered.
+      // Deleted meanwhile (latest == null): write nothing, or the
+      // deleted subscription would be resurrected. Only a profile
+      // actually flagged isUpdating needs the flag cleared.
+      final latest = _ref.read(profilesProvider).getProfile(profile.id);
+      if (latest != null && latest.isUpdating) {
+        _ref
+            .read(profilesProvider.notifier)
+            .setProfile(latest.copyWith(isUpdating: false));
+      }
       if (silent) return;
       globalState.showNotifier(
         '正在编辑该订阅，已跳过更新以保留未保存修改 / '
@@ -211,9 +219,15 @@ extension AppControllerProfiles on AppController {
       return;
     }
     if (_updatingProfileIds.contains(profile.id)) {
-      _ref
-          .read(profilesProvider.notifier)
-          .setProfile(profile.copyWith(isUpdating: false));
+      // Same guard as the editing branch above: never resurrect a
+      // profile deleted meanwhile, and only clear isUpdating when
+      // it is actually set on the latest stored profile.
+      final latest = _ref.read(profilesProvider).getProfile(profile.id);
+      if (latest != null && latest.isUpdating) {
+        _ref
+            .read(profilesProvider.notifier)
+            .setProfile(latest.copyWith(isUpdating: false));
+      }
       return;
     }
     _updatingProfileIds.add(profile.id);
@@ -241,6 +255,9 @@ extension AppControllerProfiles on AppController {
       final latest = force
           ? null
           : _ref.read(profilesProvider).getProfile(profile.id);
+      // Deleted while the download was in flight: do not resurrect
+      // it by writing the refreshed profile back.
+      if (!force && latest == null) return;
       _ref
           .read(profilesProvider.notifier)
           .setProfile(

@@ -4,6 +4,7 @@ import 'package:bett_box/common/common.dart';
 import 'package:bett_box/providers/config.dart';
 import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/widgets.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,6 +24,18 @@ class AboutView extends StatelessWidget {
         data: data,
         handleError: true,
       ),
+    );
+  }
+
+  Future<void> _showFontNotices() async {
+    final notices = await rootBundle.loadString(
+      'assets/fonts/THIRD_PARTY_NOTICES.md',
+    );
+    await globalState.showMessage(
+      title: 'Fonts',
+      message: TextSpan(text: notices),
+      cancelable: false,
+      copyText: notices,
     );
   }
 
@@ -61,15 +74,15 @@ class AboutView extends StatelessWidget {
         onTap: () => globalState.openUrl('https://github.com/MetaCubeX/mihomo'),
       ),
       // Font licenses: HarmonyOS Sans requires a prominent in-software
-      // notice, Twemoji (CC BY 4.0) requires attribution; both are in
-      // assets/fonts/THIRD_PARTY_NOTICES.md, bundled via pubspec assets.
+      // notice, Twemoji (CC BY 4.0) requires attribution. Read the
+      // bundled asset so the notice works offline instead of jumping
+      // to GitHub.
       _LinkTile(
         prefix: 'Fonts',
         title: 'HarmonyOS Sans · Twemoji · OFL',
         icon: Icons.text_fields,
-        onTap: () => globalState.openUrl(
-          'https://github.com/ZaneZhanghz/Zaneon/blob/main/assets/fonts/THIRD_PARTY_NOTICES.md',
-        ),
+        external: false,
+        onTap: () => unawaited(_showFontNotices()),
       ),
     ];
     return generateSection(

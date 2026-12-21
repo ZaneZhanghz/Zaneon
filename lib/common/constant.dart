@@ -52,9 +52,9 @@ const restartAutoStartKey = 'restart_auto_start';
 const double dialogCommonWidth = 300;
 const repository = 'ZaneZhanghz/Zaneon';
 const ipInfoToken = String.fromEnvironment('IPINFO_TOKEN', defaultValue: '');
-/// Bundled Mihomo core baseline. Update together with
-/// `Build.pinnedCoreVersion` in setup.dart during a core sync;
-/// setup.dart fails the build if the two drift apart.
+/// Bundled Mihomo core baseline. Must equal `core_version` in
+/// core/CORE_PIN.txt (the single source of truth setup.dart reads);
+/// setup.dart and CI fail the build if the two drift apart.
 const coreVersion = '1.19.35';
 const defaultExternalControllerPort = 9090;
 const maxMobileWidth = 600;

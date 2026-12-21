@@ -45,7 +45,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     final query = ref.watch(queryProvider);
     final colorScheme = context.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
       child: TextField(
         controller: _searchController,
         onChanged: _onSearch,
@@ -53,11 +53,33 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
         decoration: InputDecoration(
           hintText: appLocalizations.search,
           prefixIcon: const AppIcon(Icons.search, size: 20),
+          // 42dp field: prefix/suffix icons default to a 48dp
+          // minimum and would push the height back to 48, so both
+          // constraints shrink to 42 and the decoration floors at
+          // minHeight 42 (a floor, not a fixed height, so large
+          // text scales grow instead of clipping).
+          constraints: const BoxConstraints(minHeight: 42),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 40,
+            minHeight: 42,
+          ),
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 40,
+            minHeight: 42,
+          ),
           suffixIcon: query.isEmpty
               ? null
               : IconButton(
                   tooltip: appLocalizations.cancel,
                   onPressed: () => _onSearch(''),
+                  // The button itself also defaults to 48dp; keep
+                  // its tap target at the field's 42dp.
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 40,
+                    minHeight: 42,
+                  ),
                   icon: const AppIcon(Icons.close, size: 18),
                 ),
           filled: true,
@@ -67,7 +89,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
             borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide.none,
           ),
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
         ),
       ),
     );

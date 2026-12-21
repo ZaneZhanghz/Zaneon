@@ -6,7 +6,7 @@ set(SENTRY_BACKEND none CACHE STRING "Sentry backend" FORCE)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "Bettbox")
+set(BINARY_NAME "Zaneon")
 
 # Detect APP_DEV=true from dart defines (base64 of "APP_DEV=true" is "QVBQX0RFVj10cnVl")
 set(_app_dev_found -1)

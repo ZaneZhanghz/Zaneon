@@ -287,8 +287,11 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
             }
             // The reserved headroom above the dock (minus the original 8dp
             // fat-finger strip) is not a tab target: only the center key
-            // lives up there.
-            if (_hasCenter && event.localPosition.dy < navBarCenterProtrusion) {
+            // lives up there. Listener local dy=0 is the top of the
+            // protrusion, the dock top edge is at dy=navBarCenterProtrusion,
+            // so the strip is the 8dp just above the dock.
+            if (_hasCenter &&
+                event.localPosition.dy < navBarCenterProtrusion - 8) {
               return;
             }
             _activePointerId = event.pointer;
@@ -417,6 +420,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
             }
           },
           onPointerCancel: (event) {
+            _centerTouch = false;
             if (_activePointerId != event.pointer) return;
             _activePointerId = null;
             _isDragging = false;

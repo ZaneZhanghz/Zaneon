@@ -241,7 +241,7 @@ class AppPath {
   /// exactly that name is removed; anything with content is left alone
   /// (and then counts as existing data).
   static void _removeEmptyNestedArtifact(Directory dataDir) {
-    for (final name in {'Zaneon', AppIdentity.dataDirName}) {
+    for (final name in ['Zaneon', AppIdentity.dataDirName].toSet()) {
       final nested = Directory(join(dataDir.path, name));
       try {
         if (nested.existsSync() && nested.listSync().isEmpty) {

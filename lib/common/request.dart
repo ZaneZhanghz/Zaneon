@@ -131,7 +131,7 @@ class Request {
   Uint8List _bytesFromResponse(Response<dynamic> response) {
     final data = response.data;
     if (data is Uint8List) return data;
-    return Uint8List.fromList((data as List).cast<int>());
+    return Uint8List.fromList((data as List<dynamic>).cast<int>());
   }
 
   Future<({File file, String? fileName})> _localFileForUrl(String url) async {

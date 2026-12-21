@@ -7,7 +7,6 @@ import 'package:bett_box/common/common.dart';
 import 'package:bett_box/common/external_control.dart';
 import 'package:bett_box/common/theme.dart';
 import 'package:bett_box/l10n/l10n.dart';
-import 'package:bett_box/manager/hotkey_manager.dart';
 import 'package:bett_box/manager/manager.dart';
 import 'package:bett_box/models/models.dart';
 import 'package:bett_box/plugins/app.dart';

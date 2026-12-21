@@ -257,40 +257,71 @@ class Build {
     return trimmed.startsWith('v') ? trimmed.substring(1) : trimmed;
   }
 
-  /// Verify a freshly built core carries the pinned version, without
-  /// executing it (it may be cross-compiled for another OS/arch):
-  /// `go version -m` reads the build info, whose -ldflags setting
-  /// records the -X constant.Version injection. Runs inside
-  /// buildCore, i.e. before any packaging/upload step, and throws on
-  /// any mismatch — no skip, no continue-on-error equivalent.
+  /// Verify a built core carries the pinned version marker,
+  /// without executing it (cross-compiled) and without
+  /// `go version -m`: build info does not reliably record
+  /// -ldflags -X injections, which false-failed every CI job.
+  /// The marker is unique (zaneon-core-pin=<version>, injected
+  /// into main.zaneonCorePin); a bare version string elsewhere
+  /// in the binary must not pass. Exactly one complete marker
+  /// is required: missing, wrong-version or duplicated markers
+  /// all fail closed. Pin vs constant.dart is already
+  /// fail-closed in resolveCoreVersion before building.
   static Future<void> _verifyBuiltCoreVersion(
     String outPath,
     String expectedVersion,
   ) async {
-    final result = await Process.run('go', [
-      'version',
-      '-m',
-      outPath,
-    ], runInShell: true);
-    if (result.exitCode != 0) {
+    final bytes = await File(outPath).readAsBytes();
+    final prefix = 'zaneon-core-pin='.codeUnits;
+    final expected = 'zaneon-core-pin=$expectedVersion'.codeUnits;
+    var markers = 0;
+    var exact = 0;
+    for (var i = 0; i + prefix.length <= bytes.length; i++) {
+      var hit = true;
+      for (var j = 0; j < prefix.length; j++) {
+        if (bytes[i + j] != prefix[j]) {
+          hit = false;
+          break;
+        }
+      }
+      if (!hit) continue;
+      markers++;
+      if (i + expected.length <= bytes.length) {
+        var same = true;
+        for (var j = 0; j < expected.length; j++) {
+          if (bytes[i + j] != expected[j]) {
+            same = false;
+            break;
+          }
+        }
+        // The byte after the version must not extend it
+        // (1.19.350 must not satisfy a 1.19.35 pin).
+        if (same &&
+            i + expected.length < bytes.length &&
+            _isVersionByte(bytes[i + expected.length])) {
+          same = false;
+        }
+        if (same) exact++;
+      }
+    }
+    if (markers != 1 || exact != 1) {
       throw StateError(
-        'go version -m $outPath failed (exit ${result.exitCode}): '
-        '${result.stderr}. Cannot verify the built core version.',
+        'Built core $outPath must carry exactly one '
+        'zaneon-core-pin=$expectedVersion marker '
+        '(found $markers marker(s), $exact exact); '
+        'refusing to package a drifted core.',
       );
     }
-    final output = result.stdout.toString();
-    final injected = RegExp(
-      'constant\\.Version=${RegExp.escape(expectedVersion)}(?=[\\s"\']|\$)',
-    );
-    if (!output.contains('-ldflags') || !injected.hasMatch(output)) {
-      throw StateError(
-        'Built core $outPath does not carry '
-        'constant.Version=$expectedVersion in its build info; '
-        'refusing to package a core that drifted from the pin.',
-      );
-    }
-    print('Verified core $outPath: constant.Version=$expectedVersion');
+    print('Verified core $outPath: zaneon-core-pin=$expectedVersion');
   }
+
+  static bool _isVersionByte(int byte) =>
+      (byte >= 0x30 && byte <= 0x39) || // 0-9
+      (byte >= 0x41 && byte <= 0x5a) || // A-Z
+      (byte >= 0x61 && byte <= 0x7a) || // a-z
+      byte == 0x2e || // .
+      byte == 0x2d || // -
+      byte == 0x2b; // +
 
   static Future<String> _declaredCoreVersion() async {
     final file = File(join(current, 'lib', 'common', 'constant.dart'));
@@ -405,6 +436,7 @@ class Build {
         '-w',
         '-s',
         '-X github.com/metacubex/mihomo/constant.Version=$resolvedVersion',
+        '-X main.zaneonCorePin=zaneon-core-pin=$resolvedVersion',
         if (item.target == Target.android &&
             (item.arch == Arch.arm64 || item.arch == Arch.amd64))
           '-extldflags "-Wl,-z,max-page-size=16384"',
@@ -1032,8 +1064,29 @@ class BuildCommand extends Command<void> {
 
     if (ensure && actualOut != 'app') {
       if (_outputsAreFresh(arch, standard)) {
-        print('${target.name} output already exists');
-        return;
+        // Reused artifacts must prove the pin too: a stale core
+        // from before a pin bump must not slip through --ensure.
+        final version = await Build.resolveCoreVersion(
+          explicitVersion: coreVersion,
+        );
+        var verified = true;
+        for (final path in _expectedOutputs(arch).where(
+          (path) =>
+              (path.contains(Build.libName) || path.contains(Build.coreName)) &&
+              !path.endsWith('.h'),
+        )) {
+          try {
+            await Build._verifyBuiltCoreVersion(path, version);
+          } on StateError catch (e) {
+            print('Cached core failed pin verification, rebuilding: $e');
+            verified = false;
+            break;
+          }
+        }
+        if (verified) {
+          print('${target.name} output already exists');
+          return;
+        }
       }
     }
 

@@ -1185,7 +1185,7 @@ final class DelayDataSourceProvider
   }
 }
 
-String _$delayDataSourceHash() => r'70b2415cfff16fae29035214bde9d93bbe7134b1';
+String _$delayDataSourceHash() => r'692883487e7056cf6a1d6243833ed52c6e1d1aa8';
 
 abstract class _$DelayDataSource extends $Notifier<DelayMap> {
   DelayMap build();
@@ -1780,7 +1780,7 @@ final class WallpaperProvider
   }
 }
 
-String _$wallpaperHash() => r'fb535724d85235dbabe5ddf12a6d16f07209fd6f';
+String _$wallpaperHash() => r'07fbc9c573e42905c77e8e781e619eea00154105';
 
 abstract class _$Wallpaper extends $Notifier<WallpaperFrame?> {
   WallpaperFrame? build();

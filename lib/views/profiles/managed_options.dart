@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/enum/enum.dart';
@@ -703,15 +704,25 @@ class _ManagedOptionsSheetState extends ConsumerState<ManagedOptionsSheet> {
     if (file == null || !mounted) return;
     final ManagedProps imported;
     try {
-      // A template is small JSON; check the picked file's length
-      // before reading it into memory at all, then re-check the
-      // bytes actually read (the reported length can lie).
-      if (await file.xFile.length() > 256 * 1024 ||
-          file.size > 256 * 1024) {
+      // A template is small JSON (<=256KB). Pre-check the
+      // reported length when known, then read bounded: abort
+      // as soon as the accumulated bytes pass the cap, so an
+      // oversized or length-lying file never fully lands in
+      // memory. Final length re-checked after the read.
+      const maxTemplateBytes = 256 * 1024;
+      final declaredLength = file.lengthSync() ?? await file.length();
+      if (declaredLength != null && declaredLength > maxTemplateBytes) {
         throw const FormatException('template file too large');
       }
-      final bytes = await file.readAsBytes();
-      if (bytes.length > 256 * 1024) {
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in file.readAsByteStream()) {
+        builder.add(chunk);
+        if (builder.length > maxTemplateBytes) {
+          throw const FormatException('template file too large');
+        }
+      }
+      final bytes = builder.takeBytes();
+      if (bytes.length > maxTemplateBytes) {
         throw const FormatException('template file too large');
       }
       final decoded = jsonDecode(utf8.decode(bytes));

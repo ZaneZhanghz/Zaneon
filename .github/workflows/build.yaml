@@ -3,6 +3,9 @@ name: build
 on:
   push:
     tags:
+      # Tags carry a v prefix (v0.1.3-pre); the in-app version does not
+      # (0.1.3-pre). External panels/scripts parsing the version must
+      # accept both forms — do not "fix" one side to match the other.
       - 'v*'
 
 env:
@@ -120,6 +123,28 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 1
+
+      # Fail closed if the vendored Mihomo source or module files drift
+      # from core/CORE_PIN.txt, or coreVersion disagrees with it.
+      # setup.dart reads the pin from this file (no hard-coded copy)
+      # and verifies the built core via `go version -m` before
+      # packaging. A deliberate core sync updates the pin in the
+      # same commit. No continue-on-error: drift stops the build.
+      - name: Verify core pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -s core/CORE_PIN.txt ] || { echo "::error::core/CORE_PIN.txt missing or empty"; exit 1; }
+          pin() { grep -E "^$1=" core/CORE_PIN.txt | cut -d= -f2; }
+          fail() { echo "::error::$1"; exit 1; }
+          [ -n "$(pin core_version)" ] || fail "core/CORE_PIN.txt has no core_version"
+          const_ver=$(grep -oE "^const coreVersion = '[^']+'" lib/common/constant.dart | cut -d"'" -f2)
+          [ "$const_ver" = "$(pin core_version)" ] || fail "lib/common/constant.dart coreVersion=$const_ver != CORE_PIN core_version=$(pin core_version)"
+          [ "$(git rev-parse HEAD:core/Clash.Meta)" = "$(pin clash_meta_tree)" ] || fail "vendored core source (core/Clash.Meta tree) drifted from CORE_PIN; update core/CORE_PIN.txt in the same commit if this sync is deliberate"
+          [ "$(git rev-parse HEAD:core/go.mod)" = "$(pin core_go_mod)" ] || fail "core/go.mod drifted from CORE_PIN"
+          [ "$(git rev-parse HEAD:core/go.sum)" = "$(pin core_go_sum)" ] || fail "core/go.sum drifted from CORE_PIN"
+          [ "$(git rev-parse HEAD:core/Clash.Meta/go.sum)" = "$(pin clash_meta_go_sum)" ] || fail "core/Clash.Meta/go.sum drifted from CORE_PIN"
+          echo "Core pin verified: Mihomo $(pin core_version), Clash.Meta tree $(pin clash_meta_tree)"
 
       - name: Setup Rust (Windows)
         if: matrix.platform == 'windows'

@@ -12,7 +12,10 @@ env:
   GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   SENTRY_BACKEND: none
-  # Temporarily disabled SignPath due to account risk control:
+  # Temporarily disabled SignPath due to account risk control.
+  # NOTE: the project-slug 'Bettbox' / organization-id below are upstream
+  # Bettbox's SignPath project; do not re-enable signing until Zaneon has
+  # its own SignPath project and slug.
   # SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
   SIGNPATH_API_TOKEN: ''
   IPINFO_TOKEN: ${{ secrets.IPINFO_TOKEN || vars.IPINFO_TOKEN }}
@@ -269,7 +272,7 @@ jobs:
         if: matrix.platform == 'macos'
         run: flutter config --no-enable-swift-package-manager
 
-      - name: Build Bettbox (Non-Windows)
+      - name: Build Zaneon (Non-Windows)
         if: matrix.platform != 'windows'
         shell: bash
         env:
@@ -329,7 +332,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-core-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
-          path: libclash/windows/BettboxCore.exe
+          path: libclash/windows/ZaneonCore.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -358,7 +361,7 @@ jobs:
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
-          $signedCoreHash = (Get-FileHash libclash/windows/BettboxCore.exe -Algorithm SHA256).Hash.ToLower()
+          $signedCoreHash = (Get-FileHash libclash/windows/ZaneonCore.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "Signed Core SHA256 (TOKEN for Helper): $signedCoreHash"
           dart setup.dart windows --arch ${{ matrix.arch }} --out helper --core-hash $signedCoreHash ${{ matrix.compatible == true && '--compatible' || '' }} ${{ matrix.standard == true && '--standard' || '' }}
 
@@ -368,7 +371,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-helper-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
-          path: libclash/windows/BettboxHelperService.exe
+          path: libclash/windows/ZaneonHelperService.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -393,13 +396,13 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: 'libclash/windows'
 
-      - name: Build Bettbox (Windows)
+      - name: Build Zaneon (Windows)
         if: matrix.platform == 'windows'
         shell: pwsh
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
-          $coreHash = (Get-FileHash libclash/windows/BettboxCore.exe -Algorithm SHA256).Hash.ToLower()
+          $coreHash = (Get-FileHash libclash/windows/ZaneonCore.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "Core SHA256: $coreHash"
           
           $descParts = @('${{ matrix.arch }}')
@@ -426,24 +429,24 @@ jobs:
           
           flutter @flutterArgs
 
-      - name: Upload Unsigned Bettbox
+      - name: Upload Unsigned Zaneon
         if: matrix.platform == 'windows' && matrix.sign == true && env.SIGNPATH_API_TOKEN != ''
-        id: upload-bettbox
+        id: upload-zaneon
         uses: actions/upload-artifact@v7
         with:
-          name: unsigned-bettbox-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
-          path: build/windows/${{ matrix.arch == 'arm64' && 'arm64' || 'x64' }}/runner/Release/Bettbox.exe
+          name: unsigned-zaneon-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
+          path: build/windows/${{ matrix.arch == 'arm64' && 'arm64' || 'x64' }}/runner/Release/Zaneon.exe
           if-no-files-found: error
           retention-days: 1
 
-      - name: Wait for Unsigned Bettbox
+      - name: Wait for Unsigned Zaneon
         if: matrix.platform == 'windows' && matrix.sign == true && env.SIGNPATH_API_TOKEN != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash .github/scripts/wait-artifact.sh '${{ steps.upload-bettbox.outputs.artifact-id }}'
+        run: bash .github/scripts/wait-artifact.sh '${{ steps.upload-zaneon.outputs.artifact-id }}'
 
-      - name: Sign Bettbox (Windows)
+      - name: Sign Zaneon (Windows)
         if: matrix.platform == 'windows' && matrix.sign == true && env.SIGNPATH_API_TOKEN != ''
         uses: signpath/github-action-submit-signing-request@v2
         timeout-minutes: 60
@@ -453,7 +456,7 @@ jobs:
           organization-id: '0d3f8e8e-3f4d-4ac8-ab3f-d6c5c110ab0d'
           project-slug: 'Bettbox'
           signing-policy-slug: '${{ env.EXE_SIGNING_POLICY_SLUG }}'
-          github-artifact-id: '${{ steps.upload-bettbox.outputs.artifact-id }}'
+          github-artifact-id: '${{ steps.upload-zaneon.outputs.artifact-id }}'
           wait-for-completion: true
           output-artifact-directory: 'build/windows/${{ matrix.arch == ''arm64'' && ''arm64'' || ''x64'' }}/runner/Release'
 
@@ -514,7 +517,7 @@ jobs:
           name: |
             unsigned-core-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
             unsigned-helper-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
-            unsigned-bettbox-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
+            unsigned-zaneon-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
             unsigned-installer-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
           failOnError: false
       
@@ -630,18 +633,3 @@ jobs:
           body_path: './release.md'
           prerelease: ${{ env.IS_PRERELEASE == 'true' }}
 
-      - name: Dispatch AUR update
-        if: ${{ env.SHOULD_RELEASE == 'true' }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.AUR_UPDATER_TOKEN }}
-          REPO: ${{ vars.AUR_UPDATER_REPO || 'VillagerTom/bettbox-aur-updater' }}
-          FORCE: ${{ steps.release.outputs.exists }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::AUR_UPDATER_TOKEN is not set, skipping AUR update"
-            exit 0
-          fi
-          gh api -X POST "repos/$REPO/dispatches" \
-            -f event_type=bettbox-release \
-            -F "client_payload[force]=$FORCE"

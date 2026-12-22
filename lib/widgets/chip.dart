@@ -229,40 +229,34 @@ class _ActionChipState extends State<_ActionChip> {
                 child: ClipPath(
                   clipper: ShapeBorderClipper(shape: shape),
                   child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: surfaceColor,
-                      shape: shape.copyWith(side: BorderSide.none),
-                    ),
+                    position: DecorationPosition.foreground,
+                    decoration: ShapeDecoration(shape: shape),
                     child: DecoratedBox(
-                      position: DecorationPosition.foreground,
                       decoration: ShapeDecoration(shape: shape),
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          color: surfaceColor,
-                          shape: shape,
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 8 + density,
-                          ).add(shape.dimensions),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minHeight: _minContentHeight,
-                            ),
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                if (!constraints.maxHeight.isFinite) {
-                                  return content;
-                                }
-                                return ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxHeight: constraints.maxHeight,
-                                  ),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 8 + density,
+                        ).add(shape.dimensions),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: _minContentHeight,
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              if (!constraints.maxHeight.isFinite) {
+                                return content;
+                              }
+                              return ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: constraints.maxHeight,
+                                ),
+                                child: Transform.translate(
+                                  offset: Offset(0, -shape.dimensions.top),
                                   child: content,
-                                );
-                              },
-                            ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ),

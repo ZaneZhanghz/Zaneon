@@ -181,13 +181,25 @@ void main() {
               expect(candidateImage.height, referenceImage.height);
               var different = 0;
               var maxDelta = 0;
+              var maxDeltaIndex = -1;
               for (var i = 0; i < reference.lengthInBytes; i++) {
                 final delta = (reference.getUint8(i) - candidate.getUint8(i))
                     .abs();
                 if (delta > 0) different++;
-                if (delta > maxDelta) maxDelta = delta;
+                if (delta > maxDelta) {
+                  maxDelta = delta;
+                  maxDeltaIndex = i;
+                }
               }
-              expect(maxDelta, lessThanOrEqualTo(10));
+              final pixel = maxDeltaIndex ~/ 4;
+              expect(
+                maxDelta,
+                lessThanOrEqualTo(10),
+                reason:
+                    'maxDelta at x=${pixel % referenceImage.width} '
+                    'y=${pixel ~/ referenceImage.width} '
+                    'channel=${maxDeltaIndex % 4}',
+              );
               expect(different, lessThan(2000));
             });
           },

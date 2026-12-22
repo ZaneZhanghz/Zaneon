@@ -152,7 +152,7 @@ class _ActionChipState extends State<_ActionChip> {
         (chipTheme.labelStyle ??
                 theme.textTheme.labelLarge?.copyWith(
                   // Match ActionChip's default label color.
-                  color: colorScheme.onSurfaceVariant,
+                  color: colorScheme.onSurface,
                 ) ??
                 const TextStyle())
             .merge(widget.labelStyle);
@@ -180,8 +180,8 @@ class _ActionChipState extends State<_ActionChip> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AspectRatio(
-                  aspectRatio: 1,
+                SizedBox(
+                  width: 18,
                   child: Center(
                     child: IconTheme.merge(
                       data: IconThemeData(

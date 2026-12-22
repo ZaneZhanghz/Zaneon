@@ -81,9 +81,19 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
+    // The widget-layer icon future chains through the real async zone
+    // (isolate + file IO on Linux); fake-async pumps alone never drain
+    // it. Alternate bounded real-async waits with pumps until the row
+    // refreshes or the bound is hit; the assertion below is unchanged.
+    for (var i = 0; i < 20; i++) {
+      if (find.byIcon(Icons.settings_suggest_outlined).evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
 
     expect(find.byIcon(Icons.settings_suggest_outlined), findsOneWidget);
   }, skip: !system.isDesktop);

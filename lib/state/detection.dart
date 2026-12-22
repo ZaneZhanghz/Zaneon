@@ -76,17 +76,28 @@ class DetectionState {
   /// in-flight work to settle, so no response is handled after the
   /// caller has torn down.
   Future<void> cancelPendingCheck() async {
+    // Invalidate the in-flight generation first, so a cancelled
+    // response cannot rebuild retry state or leave a stale pending
+    // key that dedupes the next check into a no-op.
+    _requestId++;
+    _pendingCheckKey = null;
+    _recheckOnFailure = false;
+    _pendingInit = false;
     debouncer.cancel(FunctionTag.checkIp);
     debouncer.cancel(FunctionTag.checkIpRisk);
     _retryTimer?.cancel();
     _retryTimer = null;
-    _pendingInit = false;
     _cancelToken?.cancel();
     _riskToken?.cancel();
     await Future.wait([
       checkCompletion,
       _riskFuture ?? Future<void>.value(),
     ]);
+    // Confirm nothing rebuilt retry/pending state while settling.
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _pendingCheckKey = null;
+    _recheckOnFailure = false;
   }
 
   IpInfo? _maskIpInfo(IpInfo? ipInfo) {
@@ -143,11 +154,15 @@ class DetectionState {
       _applyRisk(ip, cached);
       return;
     }
-    debouncer.call(
+    final scheduled = debouncer.call(
       FunctionTag.checkIpRisk,
-      () => _riskFuture = _checkRisk(ip),
+      () => _checkRisk(ip),
       duration: const Duration(seconds: 2),
     );
+    _riskFuture = Future.wait([
+      _riskFuture ?? Future<void>.value(),
+      scheduled,
+    ]);
   }
 
   void _applyRisk(String ip, IpRisk? risk) {
@@ -196,21 +211,31 @@ class DetectionState {
         ? Duration.zero
         : const Duration(milliseconds: 1000);
 
-    debouncer.call(
+    final scheduled = debouncer.call(
       FunctionTag.checkIp,
-      () => _checkFuture = _checkIp(showLoading: showLoading, force: force),
+      () => _checkIp(showLoading: showLoading, force: force),
       duration: delay,
     );
+    // Track from schedule time, chained with any earlier in-flight
+    // check, so checkCompletion covers queueing through completion.
+    _checkFuture = Future.wait([
+      _checkFuture ?? Future<void>.value(),
+      scheduled,
+    ]);
   }
 
   void flushPendingCheck() {
     if (!_pendingInit) return;
     _pendingInit = false;
-    debouncer.call(
+    final scheduled = debouncer.call(
       FunctionTag.checkIp,
-      () => _checkFuture = _checkIp(),
+      () => _checkIp(),
       duration: const Duration(seconds: 2),
     );
+    _checkFuture = Future.wait([
+      _checkFuture ?? Future<void>.value(),
+      scheduled,
+    ]);
   }
 
   void tryStartCheck() {
@@ -327,6 +352,13 @@ class DetectionState {
 
     if (requestId != _requestId) return;
     _pendingCheckKey = null;
+
+    // A cancelled request exits before the failure/retry path, so it
+    // cannot rebuild the retry timer after cancellation.
+    if (res.isError && res.message == 'cancelled') {
+      _handleResponse(res);
+      return;
+    }
 
     final isFailed = res.isError || res.data == null;
     final isFirstLaunch = _isFirstLaunch;

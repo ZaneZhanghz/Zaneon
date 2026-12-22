@@ -11,11 +11,11 @@ import 'package:bett_box/state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<void> _waitFor(bool Function() condition) async {
+Future<void> _waitFor(bool Function() condition, String description) async {
   final deadline = DateTime.now().add(const Duration(seconds: 5));
   while (!condition()) {
     if (DateTime.now().isAfter(deadline)) {
-      fail('condition not met in time');
+      fail('condition not met in time: $description');
     }
     await Future.delayed(const Duration(milliseconds: 20));
   }
@@ -122,14 +122,15 @@ void main() {
 
   test('进行中的检测不会被相同条件的触发重启', () async {
     detectionState.startCheck(immediate: true);
-    await _waitFor(() => requestCount == 1);
+    await _waitFor(() => requestCount == 1, 'first request sent');
 
     detectionState.startCheck(immediate: true);
     await Future.delayed(const Duration(milliseconds: 300));
     expect(requestCount, 1);
 
     release();
-    await _waitFor(() => detectionState.state.value.ipInfo?.ip == '1.2.3.4');
+    await detectionState.checkCompletion;
+    expect(detectionState.state.value.ipInfo?.ip, '1.2.3.4');
     expect(detectionState.state.value.isLoading, isFalse);
   });
 
@@ -141,33 +142,38 @@ void main() {
 
     setAppState(isInit: true);
     detectionState.flushPendingCheck();
-    await _waitFor(() => requestCount == 1);
+    await _waitFor(() => requestCount == 1, 'first request sent');
 
     detectionState.flushPendingCheck();
     release();
-    await _waitFor(() => !detectionState.state.value.isLoading);
+    await _waitFor(
+      () => !detectionState.state.value.isLoading,
+      'loading finished',
+    );
     await Future.delayed(const Duration(milliseconds: 2300));
     expect(requestCount, 1);
   });
 
   test('条件变化时重启检测', () async {
     detectionState.startCheck(immediate: true);
-    await _waitFor(() => requestCount == 1);
+    await _waitFor(() => requestCount == 1, 'first request sent');
 
     setConfig(mode: Mode.global);
     detectionState.startCheck(immediate: true);
-    await _waitFor(() => requestCount == 2);
+    await _waitFor(() => requestCount == 2, 'second request sent');
 
     release();
-    await _waitFor(() => detectionState.state.value.ipInfo?.ip == '1.2.3.4');
+    await detectionState.checkCompletion;
+    expect(detectionState.state.value.ipInfo?.ip, '1.2.3.4');
   });
 
   test('开启保护IP显示后强制替换为固定字段，关闭后恢复真实数据', () async {
     setConfig(locale: 'en');
     detectionState.startCheck(immediate: true);
-    await _waitFor(() => requestCount == 1);
+    await _waitFor(() => requestCount == 1, 'first request sent');
     release();
-    await _waitFor(() => detectionState.state.value.ipInfo?.ip == '1.2.3.4');
+    await detectionState.checkCompletion;
+    expect(detectionState.state.value.ipInfo?.ip, '1.2.3.4');
 
     detectionState.toggleIpPrivacy();
     final protected = detectionState.state.value.ipInfo;
@@ -195,15 +201,16 @@ void main() {
 
     detectionState.manualRefresh();
     expect(detectionState.isIpMasked, isFalse);
-    await _waitFor(() => requestCount == 2);
+    await _waitFor(() => requestCount == 2, 'second request sent');
     release();
-    await _waitFor(() => detectionState.state.value.ipInfo?.ip == '1.2.3.4');
+    await detectionState.checkCompletion;
+    expect(detectionState.state.value.ipInfo?.ip, '1.2.3.4');
   });
 
   test('无 IP 数据时给出本地化错误文案', () async {
     respondWithoutIp = true;
     detectionState.manualRefresh();
-    await _waitFor(() => requestCount >= 1);
+    await _waitFor(() => requestCount >= 1, 'request sent');
     await detectionState.checkCompletion;
     expect(detectionState.state.value.isLoading, isFalse);
     expect(detectionState.state.value.ipInfo, isNull);

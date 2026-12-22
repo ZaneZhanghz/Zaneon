@@ -247,12 +247,24 @@ class _ActionChipState extends State<_ActionChip> {
                               if (!constraints.maxHeight.isFinite) {
                                 return content;
                               }
+                              final borderTop = shape.dimensions
+                                  .resolve(Directionality.of(context))
+                                  .top;
+                              final naturalHeight =
+                                  MediaQuery.textScalerOf(context).scale(
+                                        labelStyle.fontSize ?? 14,
+                                      ) *
+                                      (labelStyle.height ?? 1.0);
+                              if (naturalHeight - constraints.maxHeight <=
+                                  borderTop) {
+                                return content;
+                              }
                               return ConstrainedBox(
                                 constraints: BoxConstraints(
                                   maxHeight: constraints.maxHeight,
                                 ),
                                 child: Transform.translate(
-                                  offset: Offset(0, -shape.dimensions.resolve(Directionality.of(context)).top),
+                                  offset: Offset(0, -borderTop),
                                   child: content,
                                 ),
                               );

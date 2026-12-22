@@ -202,6 +202,12 @@ class _ActionChipState extends State<_ActionChip> {
             theme.canvasColor,
           )
         : theme.canvasColor;
+    final surfaceColor = _pressed
+        ? Color.alphaBlend(
+            colorScheme.onSurface.withValues(alpha: 0.1),
+            background,
+          )
+        : background;
     return Semantics(
       button: true,
       container: true,
@@ -221,26 +227,35 @@ class _ActionChipState extends State<_ActionChip> {
               onTapCancel: () => _setPressed(false),
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: _pressed
-                      ? Color.alphaBlend(
-                          colorScheme.onSurface.withValues(alpha: 0.1),
-                          background,
-                        )
-                      : background,
-                  shape: shape,
+                  color: surfaceColor,
+                  shape: shape.copyWith(side: BorderSide.none),
                 ),
                 child: ClipPath(
                   clipper: ShapeBorderClipper(shape: shape),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8 + density,
-                    ).add(shape.dimensions),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: _minContentHeight,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: ShapeDecoration(shape: shape),
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: surfaceColor,
+                        shape: shape,
                       ),
-                      child: content,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 8 + density,
+                        ).add(shape.dimensions),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: _minContentHeight,
+                          ),
+                          child: OverflowBox(
+                            alignment: Alignment.center,
+                            maxHeight: double.infinity,
+                            child: content,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

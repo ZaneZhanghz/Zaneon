@@ -226,11 +226,11 @@ class _ActionChipState extends State<_ActionChip> {
                   color: surfaceColor,
                   shape: shape.copyWith(side: BorderSide.none),
                 ),
-                child: ClipPath(
-                  clipper: ShapeBorderClipper(shape: shape),
-                  child: DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: ShapeDecoration(shape: shape),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: ShapeDecoration(shape: shape),
+                  child: ClipPath(
+                    clipper: ShapeBorderClipper(shape: shape),
                     child: DecoratedBox(
                       decoration: ShapeDecoration(shape: shape),
                       child: Padding(
@@ -264,7 +264,7 @@ class _ActionChipState extends State<_ActionChip> {
                                   maxHeight: constraints.maxHeight,
                                 ),
                                 child: Transform.translate(
-                                  offset: Offset(0, -borderTop),
+                                  offset: Offset(0, borderTop),
                                   child: content,
                                 ),
                               );

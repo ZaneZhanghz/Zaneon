@@ -180,8 +180,8 @@ class _ActionChipState extends State<_ActionChip> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: 18,
+                AspectRatio(
+                  aspectRatio: 1,
                   child: Center(
                     child: IconTheme.merge(
                       data: IconThemeData(

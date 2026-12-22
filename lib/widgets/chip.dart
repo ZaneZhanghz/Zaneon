@@ -252,7 +252,7 @@ class _ActionChipState extends State<_ActionChip> {
                                   maxHeight: constraints.maxHeight,
                                 ),
                                 child: Transform.translate(
-                                  offset: Offset(0, -shape.dimensions.top),
+                                  offset: Offset(0, -shape.dimensions.resolve(Directionality.of(context)).top),
                                   child: content,
                                 ),
                               );

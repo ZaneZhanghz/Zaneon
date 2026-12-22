@@ -10,11 +10,13 @@ void main() {
   late Directory directory;
 
   setUpAll(() async {
+    if (editorNativeSkipReason != null) return;
     await initEditorNative();
     directory = await Directory.systemTemp.createTemp('script_test');
   });
 
   tearDownAll(() async {
+    if (editorNativeSkipReason != null) return;
     await directory.delete(recursive: true);
   });
 
@@ -55,7 +57,7 @@ void main() {
       'flags': {'ads': false},
     });
     expect(result.logs.single.text, 'rules 1');
-  });
+  }, skip: editorNativeSkipReason);
 
   test('reports a failing script without writing output', () async {
     final input = write('failing.json', '{}');
@@ -75,7 +77,7 @@ void main() {
       ),
     );
     expect(output.existsSync(), isFalse);
-  });
+  }, skip: editorNativeSkipReason);
 
   test('extracts script options', () async {
     final options = json.decode(
@@ -93,5 +95,5 @@ void main() {
       'icons': {'AI': 'ai.png'},
       'policyGroupOptions': ['AI'],
     });
-  });
+  }, skip: editorNativeSkipReason);
 }

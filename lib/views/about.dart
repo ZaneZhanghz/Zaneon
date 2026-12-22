@@ -27,12 +27,12 @@ class AboutView extends StatelessWidget {
     );
   }
 
-  Future<void> _showFontNotices() async {
+  Future<void> _showLicenses() async {
     final notices = await rootBundle.loadString(
       'assets/fonts/THIRD_PARTY_NOTICES.md',
     );
     await globalState.showMessage(
-      title: 'Fonts',
+      title: '开源许可',
       message: TextSpan(text: notices),
       cancelable: false,
       copyText: notices,
@@ -78,11 +78,10 @@ class AboutView extends StatelessWidget {
       // bundled asset so the notice works offline instead of jumping
       // to GitHub.
       _LinkTile(
-        prefix: 'Fonts',
-        title: 'HarmonyOS Sans · Twemoji · OFL',
-        icon: Icons.text_fields,
+        title: '开源许可',
+        icon: Icons.description,
         external: false,
-        onTap: () => unawaited(_showFontNotices()),
+        onTap: () => unawaited(_showLicenses()),
       ),
     ];
     return generateSection(

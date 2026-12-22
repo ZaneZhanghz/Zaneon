@@ -22,6 +22,10 @@ class DetectionState {
   bool _pendingInit = false;
   String? _riskIp;
   CancelToken? _riskToken;
+  Future<void>? _checkFuture;
+  Future<void>? _riskFuture;
+  Timer? _retryTimer;
+  int _checkIpEntryCount = 0;
 
   final riskyIp = ValueNotifier<String?>(null);
 
@@ -64,6 +68,44 @@ class DetectionState {
   bool get isIpMasked => _isIpMasked;
   IpInfo? get rawIpInfo => _rawIpInfo;
 
+  /// Completes when the in-flight IP check (if any) has finished
+  /// handling its response. Lets callers/tests await real completion
+  /// instead of polling [state].
+  Future<void> get checkCompletion => _checkFuture ?? Future<void>.value();
+
+  /// How many times the check entry point has been entered. Lets
+  /// tests confirm detection actually started before asserting on
+  /// network traffic.
+  int get checkIpEntryCount => _checkIpEntryCount;
+
+  /// Cancels any debounced or in-flight check and waits for the
+  /// in-flight work to settle, so no response is handled after the
+  /// caller has torn down.
+  Future<void> cancelPendingCheck() async {
+    // Invalidate the in-flight generation first, so a cancelled
+    // response cannot rebuild retry state or leave a stale pending
+    // key that dedupes the next check into a no-op.
+    _requestId++;
+    _pendingCheckKey = null;
+    _recheckOnFailure = false;
+    _pendingInit = false;
+    debouncer.cancel(FunctionTag.checkIp);
+    debouncer.cancel(FunctionTag.checkIpRisk);
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _cancelToken?.cancel();
+    _riskToken?.cancel();
+    await Future.wait([
+      checkCompletion,
+      _riskFuture ?? Future<void>.value(),
+    ]);
+    // Confirm nothing rebuilt retry/pending state while settling.
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _pendingCheckKey = null;
+    _recheckOnFailure = false;
+  }
+
   IpInfo? _maskIpInfo(IpInfo? ipInfo) {
     if (ipInfo == null) return null;
     return _isIpMasked ? protectedIpInfo() : ipInfo;
@@ -97,7 +139,7 @@ class DetectionState {
       ipInfo: _maskIpInfo(_rawIpInfo),
       errorMessage: null,
     );
-    _scheduleRiskCheck();
+    _riskFuture = _scheduleRiskCheck();
   }
 
   Future<void> _scheduleRiskCheck() async {
@@ -118,12 +160,15 @@ class DetectionState {
       _applyRisk(ip, cached);
       return;
     }
-    debouncer.call(
+    final scheduled = debouncer.call(
       FunctionTag.checkIpRisk,
-      _checkRisk,
-      args: [ip],
+      () => _checkRisk(ip),
       duration: const Duration(seconds: 2),
     );
+    _riskFuture = Future.wait([
+      _riskFuture ?? Future<void>.value(),
+      scheduled,
+    ]);
   }
 
   void _applyRisk(String ip, IpRisk? risk) {
@@ -133,7 +178,7 @@ class DetectionState {
 
   void refreshRiskCheck() {
     _riskIp = null;
-    _scheduleRiskCheck();
+    _riskFuture = _scheduleRiskCheck();
   }
 
   Future<void> _checkRisk(String ip) async {
@@ -172,21 +217,31 @@ class DetectionState {
         ? Duration.zero
         : const Duration(milliseconds: 1000);
 
-    debouncer.call(
+    final scheduled = debouncer.call(
       FunctionTag.checkIp,
       () => _checkIp(showLoading: showLoading, force: force),
       duration: delay,
     );
+    // Track from schedule time, chained with any earlier in-flight
+    // check, so checkCompletion covers queueing through completion.
+    _checkFuture = Future.wait([
+      _checkFuture ?? Future<void>.value(),
+      scheduled,
+    ]);
   }
 
   void flushPendingCheck() {
     if (!_pendingInit) return;
     _pendingInit = false;
-    debouncer.call(
+    final scheduled = debouncer.call(
       FunctionTag.checkIp,
-      _checkIp,
+      () => _checkIp(),
       duration: const Duration(seconds: 2),
     );
+    _checkFuture = Future.wait([
+      _checkFuture ?? Future<void>.value(),
+      scheduled,
+    ]);
   }
 
   void tryStartCheck() {
@@ -251,10 +306,11 @@ class DetectionState {
                 ? appLocalizations.tryManualRefresh
                 : null),
     );
-    _scheduleRiskCheck();
+    _riskFuture = _scheduleRiskCheck();
   }
 
   Future<void> _checkIp({bool showLoading = false, bool force = false}) async {
+    _checkIpEntryCount++;
     final appState = globalState.appState;
 
     if (!appState.isInit) return;
@@ -304,6 +360,13 @@ class DetectionState {
     if (requestId != _requestId) return;
     _pendingCheckKey = null;
 
+    // A cancelled request exits before the failure/retry path, so it
+    // cannot rebuild the retry timer after cancellation.
+    if (res.isError && res.message == 'cancelled') {
+      _handleResponse(res);
+      return;
+    }
+
     final isFailed = res.isError || res.data == null;
     final isFirstLaunch = _isFirstLaunch;
     _isFirstLaunch = false;
@@ -315,7 +378,9 @@ class DetectionState {
       return;
     }
     if (isFirstLaunch) {
-      Future.delayed(const Duration(seconds: 3), () {
+      _retryTimer?.cancel();
+      _retryTimer = Timer(const Duration(seconds: 3), () {
+        _retryTimer = null;
         if (state.value.ipInfo == null && !state.value.isLoading) {
           startCheck();
         }

@@ -143,7 +143,6 @@ const defaultPrimaryColors = [
   0xFFC9971F,
   0xFF1E293B,
   0xFF1976D2,
-  defaultPrimaryColor,
   0xFFE91E63,
   0xFF7B1FA2,
   0xFFD97706,

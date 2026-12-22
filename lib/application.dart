@@ -16,7 +16,6 @@ import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/sidebar.dart';
 import 'package:bett_box/widgets/wallpaper.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

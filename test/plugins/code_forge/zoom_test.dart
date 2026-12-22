@@ -11,13 +11,17 @@ import 'package:re_highlight/styles/atom-one-light.dart';
 import 'support.dart';
 
 void main() {
-  setUpAll(initEditorNative);
-  group('pinch zoom', _pinchZoom);
-  group('pinch zoom tree stability', _pinchZoomTreeStability);
-  group('pinch release', _pinchRelease);
-  group('zoom anchor', _zoomAnchor);
-  group('wheel zoom', _wheelZoom);
-  group('trackpad pinch', _trackpadPinch);
+  setUpEditorNative();
+  group('pinch zoom', _pinchZoom, skip: editorNativeSkipReason);
+  group(
+    'pinch zoom tree stability',
+    _pinchZoomTreeStability,
+    skip: editorNativeSkipReason,
+  );
+  group('pinch release', _pinchRelease, skip: editorNativeSkipReason);
+  group('zoom anchor', _zoomAnchor, skip: editorNativeSkipReason);
+  group('wheel zoom', _wheelZoom, skip: editorNativeSkipReason);
+  group('trackpad pinch', _trackpadPinch, skip: editorNativeSkipReason);
 }
 
 void _pinchZoom() {

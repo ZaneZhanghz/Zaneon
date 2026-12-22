@@ -36,6 +36,12 @@ class _LimitedByteSink extends ByteConversionSinkBase {
 class Request {
   static const _maxDecompressedBytes = 64 * 1024 * 1024;
 
+  /// Test-only override for the primary IP sources. Lets tests point
+  /// detection at a loopback HTTP server instead of public HTTPS
+  /// endpoints, whose proxy CONNECT never reaches a GET-counting
+  /// test server. Null in production.
+  static List<String>? ipSourcesOverrideForTest;
+
   late final Dio _dio;
   late final Dio _clashDio;
   late final Dio _insecureClashDio;
@@ -131,7 +137,7 @@ class Request {
   Uint8List _bytesFromResponse(Response<dynamic> response) {
     final data = response.data;
     if (data is Uint8List) return data;
-    return Uint8List.fromList((data as List).cast<int>());
+    return Uint8List.fromList((data as List<dynamic>).cast<int>());
   }
 
   Future<({File file, String? fileName})> _localFileForUrl(String url) async {
@@ -390,7 +396,7 @@ class Request {
       final data = response.data;
       if (data is! List) return null;
       final version = globalState.packageInfo.version;
-      Map? best;
+      Map<dynamic, dynamic>? best;
       String? bestTag;
       var bestIsPrerelease = false;
       for (final entry in data) {
@@ -430,10 +436,11 @@ class Request {
     // matches an IpInfo.fromJson branch (country_code/country_code3/
     // region/city/organization/asn); place names come back in English
     // instead of the old zh-CN ip-api names.
-    return [
-      'https://get.geojs.io/v1/ip/geo.json',
-      'https://ipapi.co/json/',
-    ];
+    return ipSourcesOverrideForTest ??
+        [
+          'https://get.geojs.io/v1/ip/geo.json',
+          'https://ipapi.co/json/',
+        ];
   }
 
   final List<String> _domesticIpSources = [
@@ -553,7 +560,12 @@ class Request {
                       }
                     }
                   }
-                } catch (_) {}
+                } catch (e) {
+                  commonPrint.warn(
+                    'IP source parse failed ($url): $e',
+                    module: 'Detection',
+                  );
+                }
               }
               checkAllFinished();
             })
@@ -566,6 +578,11 @@ class Request {
                 if (!firstCompleter.isCompleted) {
                   firstCompleter.complete(Result.error('cancelled'));
                 }
+              } else {
+                commonPrint.warn(
+                  'IP source request failed ($url): $e',
+                  module: 'Detection',
+                );
               }
               checkAllFinished();
             }),

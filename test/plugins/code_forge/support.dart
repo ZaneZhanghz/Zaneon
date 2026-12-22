@@ -18,10 +18,39 @@ String get _libraryFile {
   return 'lib$_libraryStem.so';
 }
 
+String get _libraryPath =>
+    'plugins/code_forge/rust/target/release/$_libraryFile';
+
+/// Why the editor tests are skipped, or null when the native library is
+/// present. CI does not build the Rust library, so suites that need it are
+/// visibly skipped there instead of failing in setUpAll; they run
+/// automatically once the library exists.
+String? get editorNativeSkipReason {
+  if (File(_libraryPath).existsSync()) return null;
+  return 'Editor native library not found at $_libraryPath; build it with '
+      '`cargo build --release` in plugins/code_forge/rust. '
+      'These tests run automatically once the library exists.';
+}
+
+/// Registers the native-library init for a suite whose tests are declared
+/// with `skip: editorNativeSkipReason` (or `!= null` for testWidgets).
+/// Prints the skip reason once and keeps setUpAll from failing when the
+/// library is missing.
+void setUpEditorNative() {
+  final reason = editorNativeSkipReason;
+  if (reason != null) {
+    // ignore: avoid_print
+    print('Skipping editor tests: $reason');
+  }
+  setUpAll(() async {
+    if (editorNativeSkipReason == null) await initEditorNative();
+  });
+}
+
 Future<void>? _nativeInit;
 
 Future<void> initEditorNative() => _nativeInit ??= () async {
-  final path = 'plugins/code_forge/rust/target/release/$_libraryFile';
+  final path = _libraryPath;
   if (!File(path).existsSync()) {
     throw StateError(
       'Editor native library not found at $path; build it with '

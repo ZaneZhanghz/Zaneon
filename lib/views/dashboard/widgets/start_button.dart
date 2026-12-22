@@ -412,7 +412,7 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
     with StartToggleMixin, SingleTickerProviderStateMixin {
   late final AnimationController _sweep = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 650),
+    duration: const Duration(milliseconds: 1000),
   );
   bool? _lastStart;
 
@@ -462,7 +462,6 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
         ? _handleShowAddProfile
         : null;
     final gold = const Color(defaultPrimaryColor);
-    final busy = isToggling || isRestarting || !state.isInit;
     return Semantics(
       button: true,
       label: displayStart ? '停止' : '启动',
@@ -501,15 +500,10 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
                   ),
                 ],
               ),
-              child: busy
-                  ? const Padding(
-                      padding: EdgeInsets.all(18),
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Color(defaultPrimaryColor),
-                      ),
-                    )
-                  : Stack(
+              // The mark stays mounted while toggling/restarting so the
+              // sweep is never hidden behind a spinner; canPress already
+              // blocks taps in those states.
+              child: Stack(
                       alignment: Alignment.center,
                       children: [
                         // Dim NN base, bright NN revealed by the sweep.
@@ -521,18 +515,63 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
                             fit: BoxFit.contain,
                           ),
                         ),
+                        // Bright NN revealed left-to-right, masked by
+                        // the logo's own alpha (dstIn) so the light
+                        // only ever appears inside the NN outline.
                         SizedBox(
                           width: 38,
                           height: 26,
-                          child: ClipRect(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: v.clamp(0.0, 1.0),
+                          child: ShaderMask(
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (rect) {
+                              final front = v.clamp(0.0, 1.0);
+                              return LinearGradient(
+                                colors: const [
+                                  Colors.white,
+                                  Colors.white,
+                                  Colors.transparent,
+                                ],
+                                stops: [0, front, front],
+                              ).createShader(rect);
+                            },
+                            child: Image.asset(
+                              'assets/images/logo_nn.png',
+                              width: 38,
+                              height: 26,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                        // Bright head riding the sweep front, likewise
+                        // clipped to the NN outline; invisible at rest.
+                        SizedBox(
+                          width: 38,
+                          height: 26,
+                          child: Opacity(
+                            opacity: (v > 0 && v < 1) ? 0.9 : 0,
+                            child: ShaderMask(
+                              blendMode: BlendMode.dstIn,
+                              shaderCallback: (rect) {
+                                const headWidth = 0.18;
+                                return LinearGradient(
+                                  colors: const [
+                                    Colors.transparent,
+                                    Colors.white,
+                                    Colors.transparent,
+                                  ],
+                                  stops: [
+                                    (v - headWidth).clamp(0.0, 1.0),
+                                    v.clamp(0.0, 1.0),
+                                    (v + headWidth).clamp(0.0, 1.0),
+                                  ],
+                                ).createShader(rect);
+                              },
                               child: Image.asset(
                                 'assets/images/logo_nn.png',
                                 width: 38,
                                 height: 26,
                                 fit: BoxFit.contain,
+                                color: const Color(0xFFFFE9A8),
                               ),
                             ),
                           ),

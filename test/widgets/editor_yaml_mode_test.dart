@@ -6,7 +6,7 @@ import 'package:re_highlight/styles/atom-one-light.dart';
 import '../plugins/code_forge/support.dart';
 
 void main() {
-  setUpAll(initEditorNative);
+  setUpEditorNative();
 
   final highlighter = SyntaxHighlighter(
     language: editorYamlMode,
@@ -39,13 +39,13 @@ void main() {
       ' ',
       '114.114.114.114#DIRECT',
     ]);
-  });
+  }, skip: editorNativeSkipReason);
 
   test('a hash after whitespace or at the line start is a comment', () {
     expect(colors('port: 7890 # mixed')['# mixed'], comment);
     expect(colors('# whole line')['# whole line'], comment);
     expect(colors('  # indented')['# indented'], comment);
-  });
+  }, skip: editorNativeSkipReason);
 
   test('block keys may hold commas, symbols and non-ASCII text', () {
     final attr = atomOneLightTheme['attr']?.color;
@@ -59,7 +59,7 @@ void main() {
     ]) {
       expect(colors(line)[key], attr, reason: line);
     }
-  });
+  }, skip: editorNativeSkipReason);
 
   test('only the start of a line or a flow mapping holds a key', () {
     expect(
@@ -67,11 +67,11 @@ void main() {
       atomOneLightTheme['string']?.color,
     );
     expect(colors('- {name: a, b: c}')['b:'], atomOneLightTheme['attr']?.color);
-  });
+  }, skip: editorNativeSkipReason);
 
   test('numbers keep their color on their own', () {
     final number = atomOneLightTheme['number']?.color;
     expect(colors('port: 7890')['7890'], number);
     expect(colors('ports: [80, 443]')['80'], number);
-  });
+  }, skip: editorNativeSkipReason);
 }

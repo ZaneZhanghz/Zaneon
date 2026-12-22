@@ -205,8 +205,8 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
   double get _slotWidth {
     final count = widget.navigationItems.length;
     if (count == 0) return 0.0;
-    if (_hasCenter) return math.max(0.0, _itemWidth(_barWidth - 2.0));
-    return math.max(0.0, _barWidth - 2.0) / count;
+    if (_hasCenter) return math.max(0.0, _itemWidth(_barWidth));
+    return math.max(0.0, _barWidth) / count;
   }
 
   void _commitDragOffset() {
@@ -219,11 +219,10 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
   }
 
   int _indexFromLocalDx(double dx) {
-    const borderWidth = 1.0;
-    final innerWidth = math.max(0.0, _barWidth - (2 * borderWidth));
+    final innerWidth = math.max(0.0, _barWidth);
     final count = widget.navigationItems.length;
     if (innerWidth <= 0 || count == 0) return widget.selectedIndex;
-    final localDx = (dx - borderWidth).clamp(0.0, innerWidth - 0.001);
+    final localDx = dx.clamp(0.0, innerWidth - 0.001);
     if (_hasCenter) {
       final iw = _itemWidth(innerWidth);
       final centerStart = iw * 2;
@@ -273,13 +272,11 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
       right: false,
       minimum: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        // With a center key, reserve the protrusion above the dock inside
-        // this widget's bounds so the key is neither clipped nor dead to
-        // touches on its raised part. The dock itself stays bottom-anchored
-        // in the same place; only the invisible headroom grows.
-        padding: EdgeInsets.only(
-          top: _hasCenter ? 8 + navBarCenterProtrusion : 8,
-        ),
+        // With a center key, the protrusion is reserved inside the bar's
+        // own height below (the dock stays bottom-anchored in the same
+        // place), so the key is neither clipped nor dead to touches on
+        // its raised part.
+        padding: const EdgeInsets.only(top: 8),
         child: Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: (event) {
@@ -290,8 +287,11 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
             }
             // The reserved headroom above the dock (minus the original 8dp
             // fat-finger strip) is not a tab target: only the center key
-            // lives up there.
-            if (_hasCenter && event.localPosition.dy < navBarCenterProtrusion) {
+            // lives up there. Listener local dy=0 is the top of the
+            // protrusion, the dock top edge is at dy=navBarCenterProtrusion,
+            // so the strip is the 8dp just above the dock.
+            if (_hasCenter &&
+                event.localPosition.dy < navBarCenterProtrusion - 8) {
               return;
             }
             _activePointerId = event.pointer;
@@ -420,6 +420,7 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
             }
           },
           onPointerCancel: (event) {
+            _centerTouch = false;
             if (_activePointerId != event.pointer) return;
             _activePointerId = null;
             _isDragging = false;
@@ -442,47 +443,66 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                   borderRadius: BorderRadius.circular(barHeight / 2),
                 );
 
+                // The outer stack is as tall as the dock plus the center
+                // key's protrusion, with the dock bottom-anchored, so the
+                // raised part of the key is inside every ancestor's bounds
+                // and stays hit-testable (a Clip.none child overflowing a
+                // 68-tall box paints but cannot be tapped above it).
                 return RepaintBoundary(
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: barShape,
-                      shadows: [
-                        BoxShadow(
-                          blurRadius: 28,
-                          offset: const Offset(0, 10),
-                          color: colorScheme.shadow.withValues(
-                            alpha: 0.12 * shadowStrength,
-                          ),
-                        ),
-                        BoxShadow(
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                          color: colorScheme.shadow.withValues(
-                            alpha: 0.05 * shadowStrength,
-                          ),
-                        ),
-                      ],
-                    ),
-                    child: WallpaperPatch(
-                      radius: barHeight / 2,
-                      child: Container(
-                        height: barHeight,
-                        decoration: ShapeDecoration(
-                          color: navColor,
-                          shape: barShape.copyWith(
-                            side: opacity == null || opacity == 1
-                                ? const BorderSide(color: Colors.transparent)
-                                : WallpaperScope.borderSideOf(colorScheme),
-                          ),
-                        ),
-                        child: Stack(
-                          alignment: Alignment.centerLeft,
-                          // The center key protrudes above the dock; the
-                          // headroom reserved by the outer padding keeps it
-                          // inside the bar widget's bounds, and Clip.none
-                          // keeps this stack from shearing it off.
-                          clipBehavior: Clip.none,
-                          children: [
+                  child: SizedBox(
+                    height:
+                        barHeight + (_hasCenter ? navBarCenterProtrusion : 0),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: barHeight,
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              shape: barShape,
+                              shadows: [
+                                BoxShadow(
+                                  blurRadius: 28,
+                                  offset: const Offset(0, 10),
+                                  color: colorScheme.shadow.withValues(
+                                    alpha: 0.12 * shadowStrength,
+                                  ),
+                                ),
+                                BoxShadow(
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                  color: colorScheme.shadow.withValues(
+                                    alpha: 0.05 * shadowStrength,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            child: WallpaperPatch(
+                              radius: barHeight / 2,
+                              child: DecoratedBox(
+                                decoration: ShapeDecoration(
+                                  color: navColor,
+                                  shape: barShape.copyWith(
+                                    side: opacity == null || opacity == 1
+                                        ? const BorderSide(
+                                            color: Colors.transparent,
+                                          )
+                                        : WallpaperScope.borderSideOf(
+                                            colorScheme,
+                                          ),
+                                  ),
+                                ),
+                                // DecoratedBox (unlike Container) does not
+                                // inset its child by the decoration's
+                                // border width, so the stack keeps the
+                                // full barHeight.
+                                child: Stack(
+                                  alignment: Alignment.centerLeft,
+                                  clipBehavior: Clip.none,
+                                  children: [
                             if (count > 0)
                               Positioned.fill(
                                 child: RepaintBoundary(
@@ -667,20 +687,24 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
                                 },
                               ),
                             ),
-                            if (_hasCenter)
-                              Positioned(
-                                left: _itemWidth(constraints.maxWidth) * 2,
-                                top: -navBarCenterProtrusion,
-                                width: _centerWidth,
-                                height: barHeight + navBarCenterProtrusion,
-                                child: Align(
-                                  alignment: Alignment.topCenter,
-                                  child: widget.centerAction,
+                                  ],
                                 ),
                               ),
-                          ],
+                            ),
+                          ),
                         ),
-                      ),
+                        if (_hasCenter)
+                          Positioned(
+                            left: _itemWidth(constraints.maxWidth) * 2,
+                            top: 0,
+                            width: _centerWidth,
+                            height: barHeight + navBarCenterProtrusion,
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: widget.centerAction,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 );

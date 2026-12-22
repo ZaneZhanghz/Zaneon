@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../plugins/code_forge/support.dart';
 
 void main() {
-  setUpAll(initEditorNative);
+  setUpEditorNative();
 
   testWidgets('the magnifier keeps the colors of the whole highlighted line', (
     tester,
@@ -74,7 +74,7 @@ void main() {
       '$key$value'.substring(10, 30),
     );
     expect(pieces.every((piece) => piece.$2 == red), isTrue);
-  });
+  }, skip: editorNativeSkipReason != null);
 
   testWidgets('the magnifier shades the selection up to the dragged handle', (
     tester,
@@ -126,5 +126,5 @@ void main() {
 
     controller.selection = const TextSelection.collapsed(offset: 21);
     expect(await shades(), isEmpty);
-  });
+  }, skip: editorNativeSkipReason != null);
 }

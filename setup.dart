@@ -529,22 +529,22 @@ class Build {
     AssetDownloadItem(
       url: 'https://github.com/appshubcc/bett-rules/releases/download/latest/geosite.dat',
       fileName: 'GeoSite.dat',
-      sha256: 'c8a9f54442451ad4d444db7989c7f3f8d3302061d0ca19648f8708b5270a2447',
+      sha256: 'c5161d3e590d04d8f03d22048fe203ad26bc504479986ccd4f7d2a6853e3ca6f',
     ),
     AssetDownloadItem(
       url: 'https://github.com/appshubcc/bett-rules/releases/download/latest/geoip.metadb',
       fileName: 'geoip.metadb',
-      sha256: '58290c17abe26aa39092fa05c71182487320c85c743db96399ac0a8e59ef6c0b',
+      sha256: 'be19d86379c704055a2cebc20bd73b34d5379205f0015d83eed6e6a5df6a477e',
     ),
     AssetDownloadItem(
       url: 'https://github.com/appshubcc/bett-rules/releases/download/latest/GeoLite2-ASN-lite.mmdb',
       fileName: 'ASN.mmdb',
-      sha256: 'c1d7285e98c8f5a16b7e539af1aa37ef41d9258db4c3788402bca7331d4f4182',
+      sha256: '81ea7be77e49025174df9828e0daed5b97e3912fedf4bfa59d09a1bd23676221',
     ),
     AssetDownloadItem(
       url: 'https://github.com/appshubcc/bett-rules/releases/download/latest/BundleMRS.7z',
       fileName: 'BundleMRS.7z',
-      sha256: '93c8ecc7465ba4d5f408d17e2c98aca8636d83c83def1532ff25e4cf3a5cbca1',
+      sha256: 'a2e829980e4bac43447ead7603154a11255cc83013907d99845bc7b409e82225',
     ),
   ];
 

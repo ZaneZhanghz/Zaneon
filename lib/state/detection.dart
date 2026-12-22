@@ -22,6 +22,9 @@ class DetectionState {
   bool _pendingInit = false;
   String? _riskIp;
   CancelToken? _riskToken;
+  Future<void>? _checkFuture;
+  Future<void>? _riskFuture;
+  Timer? _retryTimer;
 
   final riskyIp = ValueNotifier<String?>(null);
 
@@ -64,6 +67,28 @@ class DetectionState {
   bool get isIpMasked => _isIpMasked;
   IpInfo? get rawIpInfo => _rawIpInfo;
 
+  /// Completes when the in-flight IP check (if any) has finished
+  /// handling its response. Lets callers/tests await real completion
+  /// instead of polling [state].
+  Future<void> get checkCompletion => _checkFuture ?? Future<void>.value();
+
+  /// Cancels any debounced or in-flight check and waits for the
+  /// in-flight work to settle, so no response is handled after the
+  /// caller has torn down.
+  Future<void> cancelPendingCheck() async {
+    debouncer.cancel(FunctionTag.checkIp);
+    debouncer.cancel(FunctionTag.checkIpRisk);
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _pendingInit = false;
+    _cancelToken?.cancel();
+    _riskToken?.cancel();
+    await Future.wait([
+      checkCompletion,
+      _riskFuture ?? Future<void>.value(),
+    ]);
+  }
+
   IpInfo? _maskIpInfo(IpInfo? ipInfo) {
     if (ipInfo == null) return null;
     return _isIpMasked ? protectedIpInfo() : ipInfo;
@@ -97,7 +122,7 @@ class DetectionState {
       ipInfo: _maskIpInfo(_rawIpInfo),
       errorMessage: null,
     );
-    _scheduleRiskCheck();
+    _riskFuture = _scheduleRiskCheck();
   }
 
   Future<void> _scheduleRiskCheck() async {
@@ -120,8 +145,7 @@ class DetectionState {
     }
     debouncer.call(
       FunctionTag.checkIpRisk,
-      _checkRisk,
-      args: [ip],
+      () => _riskFuture = _checkRisk(ip),
       duration: const Duration(seconds: 2),
     );
   }
@@ -133,7 +157,7 @@ class DetectionState {
 
   void refreshRiskCheck() {
     _riskIp = null;
-    _scheduleRiskCheck();
+    _riskFuture = _scheduleRiskCheck();
   }
 
   Future<void> _checkRisk(String ip) async {
@@ -174,7 +198,7 @@ class DetectionState {
 
     debouncer.call(
       FunctionTag.checkIp,
-      () => _checkIp(showLoading: showLoading, force: force),
+      () => _checkFuture = _checkIp(showLoading: showLoading, force: force),
       duration: delay,
     );
   }
@@ -184,7 +208,7 @@ class DetectionState {
     _pendingInit = false;
     debouncer.call(
       FunctionTag.checkIp,
-      _checkIp,
+      () => _checkFuture = _checkIp(),
       duration: const Duration(seconds: 2),
     );
   }
@@ -251,7 +275,7 @@ class DetectionState {
                 ? appLocalizations.tryManualRefresh
                 : null),
     );
-    _scheduleRiskCheck();
+    _riskFuture = _scheduleRiskCheck();
   }
 
   Future<void> _checkIp({bool showLoading = false, bool force = false}) async {
@@ -315,7 +339,9 @@ class DetectionState {
       return;
     }
     if (isFirstLaunch) {
-      Future.delayed(const Duration(seconds: 3), () {
+      _retryTimer?.cancel();
+      _retryTimer = Timer(const Duration(seconds: 3), () {
+        _retryTimer = null;
         if (state.value.ipInfo == null && !state.value.isLoading) {
           startCheck();
         }

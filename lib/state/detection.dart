@@ -25,6 +25,7 @@ class DetectionState {
   Future<void>? _checkFuture;
   Future<void>? _riskFuture;
   Timer? _retryTimer;
+  int _checkIpEntryCount = 0;
 
   final riskyIp = ValueNotifier<String?>(null);
 
@@ -71,6 +72,11 @@ class DetectionState {
   /// handling its response. Lets callers/tests await real completion
   /// instead of polling [state].
   Future<void> get checkCompletion => _checkFuture ?? Future<void>.value();
+
+  /// How many times the check entry point has been entered. Lets
+  /// tests confirm detection actually started before asserting on
+  /// network traffic.
+  int get checkIpEntryCount => _checkIpEntryCount;
 
   /// Cancels any debounced or in-flight check and waits for the
   /// in-flight work to settle, so no response is handled after the
@@ -304,6 +310,7 @@ class DetectionState {
   }
 
   Future<void> _checkIp({bool showLoading = false, bool force = false}) async {
+    _checkIpEntryCount++;
     final appState = globalState.appState;
 
     if (!appState.isInit) return;

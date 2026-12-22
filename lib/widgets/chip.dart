@@ -1,7 +1,6 @@
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 
 import 'text.dart';
@@ -160,17 +159,13 @@ class _ActionChipState extends State<_ActionChip> {
     final density = theme.visualDensity.baseSizeAdjustment.dy / 4;
     final label = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: DefaultTextStyle(
-          overflow: TextOverflow.fade,
-          textAlign: TextAlign.start,
-          maxLines: 1,
-          softWrap: false,
-          style: labelStyle,
-          child: EmojiText(widget.label),
-        ),
+      child: DefaultTextStyle(
+        overflow: TextOverflow.fade,
+        textAlign: TextAlign.start,
+        maxLines: 1,
+        softWrap: false,
+        style: labelStyle,
+        child: EmojiText(widget.label),
       ),
     );
     final avatar = widget.avatar;
@@ -234,27 +229,40 @@ class _ActionChipState extends State<_ActionChip> {
                 child: ClipPath(
                   clipper: ShapeBorderClipper(shape: shape),
                   child: DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: ShapeDecoration(shape: shape),
+                    decoration: ShapeDecoration(
+                      color: surfaceColor,
+                      shape: shape.copyWith(side: BorderSide.none),
+                    ),
                     child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: surfaceColor,
-                        shape: shape,
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8 + density,
-                        ).add(shape.dimensions),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: _minContentHeight,
-                          ),
-                          child: OverflowBox(
-                            fit: OverflowBoxFit.deferToChild,
-                            alignment: Alignment.center,
-                            maxHeight: double.infinity,
-                            child: content,
+                      position: DecorationPosition.foreground,
+                      decoration: ShapeDecoration(shape: shape),
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: surfaceColor,
+                          shape: shape,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8 + density,
+                          ).add(shape.dimensions),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: _minContentHeight,
+                            ),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                if (!constraints.maxHeight.isFinite) {
+                                  return content;
+                                }
+                                return ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxHeight: constraints.maxHeight,
+                                  ),
+                                  child: content,
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ),

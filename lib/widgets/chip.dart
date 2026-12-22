@@ -250,6 +250,7 @@ class _ActionChipState extends State<_ActionChip> {
                             minHeight: _minContentHeight,
                           ),
                           child: OverflowBox(
+                            fit: OverflowBoxFit.deferToChild,
                             alignment: Alignment.center,
                             maxHeight: double.infinity,
                             child: content,

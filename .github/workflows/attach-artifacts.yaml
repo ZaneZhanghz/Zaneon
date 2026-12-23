@@ -16,22 +16,42 @@ permissions:
 jobs:
   attach:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: Zaneon-*
-          run-id: ${{ inputs.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: dl
-          merge-multiple: true
+      - name: Download artifacts one by one via gh api (with retries)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          mkdir -p dl zips
+          gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100" > /tmp/artifact-pages.json
+          jq -s -r '[.[].artifacts[] | select(.expired == false) | select(.name | startswith("Zaneon-"))] | group_by(.name) | map(max_by(.created_at))[] | [.id, .name, .size_in_bytes] | @tsv' /tmp/artifact-pages.json > /tmp/artifacts.tsv
+          count=$(wc -l < /tmp/artifacts.tsv)
+          echo "Artifacts to download: ${count}"
+          cat /tmp/artifacts.tsv
+          if [ "${count}" -eq 0 ]; then echo "::error::No artifacts"; exit 1; fi
+          failed=""
+          while IFS=$'\t' read -r id name size; do
+            zip="zips/${name}.zip"; ok=0
+            for attempt in 1 2 3 4 5; do
+              echo "Downloading ${name} attempt ${attempt}/5"
+              if gh api "repos/${REPO}/actions/artifacts/${id}/zip" > "${zip}.part" && [ -s "${zip}.part" ] && unzip -t -q "${zip}.part" > /dev/null; then mv "${zip}.part" "${zip}"; ok=1; break; fi
+              rm -f "${zip}.part"; sleep $((attempt * 10))
+            done
+            if [ "${ok}" -ne 1 ]; then failed="${failed} ${name}"; continue; fi
+            tmpdir=$(mktemp -d); unzip -o -q "${zip}" -d "${tmpdir}"; find "${tmpdir}" -type f -exec mv -f {} dl/ \;; rm -rf "${tmpdir}"
+          done < /tmp/artifacts.tsv
+          if [ -n "${failed}" ]; then echo "::error::Failed:${failed}"; exit 1; fi
+          ls -l dl
       - name: Generate checksums and upload to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd dl
           find . -maxdepth 1 -type f -name 'Zaneon-*' -printf '%f\n' | sort | xargs -d '\n' sha256sum > sha256sums.txt
-          ls -l
-          cat sha256sums.txt
+          ls -l; cat sha256sums.txt
           gh release upload "${{ inputs.tag }}" ./* --repo "${{ github.repository }}" --clobber
           printf '%s\n' "- Fixes and improvements" "- Recommended version update" "" "Note: macOS arm64 package is absent in this release because the macOS arm64 build job could not acquire a GitHub-hosted runner (capacity constraints) and was cancelled; all other platforms are included. sha256sums.txt covers every attached package." > /tmp/release-notes.md
           gh release edit "${{ inputs.tag }}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md

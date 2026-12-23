@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'connections_count.dart';
-import 'flclash_hero.dart';
+import 'zaneon_hero.dart';
 import 'intranet_ip.dart';
 import 'memory_info.dart';
 import 'network_detection.dart';
@@ -184,7 +184,7 @@ class DashboardTileCard extends StatelessWidget {
       height: getWidgetHeight(context, size.rows),
       child: CommonCard(
         // FlClash mobile cards use a much larger corner radius (~34).
-        radius: flClashCardRadius,
+        radius: zaneonCardRadius,
         onPressed: onPressed,
         onLongPress: onLongPress,
         child: mark == null

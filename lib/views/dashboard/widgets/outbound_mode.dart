@@ -4,7 +4,7 @@ import 'package:bett_box/providers/providers.dart';
 import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/widgets.dart';
 
-import 'flclash_hero.dart';
+import 'zaneon_hero.dart';
 import 'quick_options.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +25,7 @@ class OutboundMode extends StatelessWidget {
             patchClashConfigProvider.select((state) => state.mode),
           );
           return CommonCard(
-            radius: flClashCardRadius,
+            radius: zaneonCardRadius,
             info: Info(
               label: appLocalizations.outboundMode,
               iconData: Icons.call_split_sharp,
@@ -63,7 +63,7 @@ class OutboundModeV2 extends StatelessWidget {
     return SizedBox(
       height: getWidgetHeight(context, 1),
       child: CommonCard(
-        radius: flClashCardRadius,
+        radius: zaneonCardRadius,
         padding: EdgeInsets.zero,
         child: Column(
           children: [

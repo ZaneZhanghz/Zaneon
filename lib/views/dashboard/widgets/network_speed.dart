@@ -8,7 +8,7 @@ import 'package:bett_box/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'flclash_hero.dart';
+import 'zaneon_hero.dart';
 import 'tile.dart';
 
 class NetworkSpeed extends ConsumerWidget {
@@ -238,7 +238,7 @@ class NetworkSpeed extends ConsumerWidget {
     return SizedBox(
       height: getWidgetHeight(context, 2),
       child: CommonCard(
-        radius: flClashCardRadius,
+        radius: zaneonCardRadius,
         onPressed: () => BaseNavigator.push(context, const SpeedTestPage()),
         info: Info(
           label: appLocalizations.networkSpeed,

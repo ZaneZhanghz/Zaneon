@@ -12,7 +12,7 @@ import 'package:bett_box/views/profiles/add_profile.dart';
 import 'package:bett_box/enum/enum.dart';
 import 'package:intl/intl.dart' show Intl;
 
-import 'flclash_hero.dart';
+import 'zaneon_hero.dart';
 import 'tile.dart';
 import 'quick_options.dart';
 
@@ -140,7 +140,7 @@ class _StartButtonState extends ConsumerState<StartButton>
   }) {
     final isTall = size == DashboardTileSize.tall;
     final isSmall = size == DashboardTileSize.small;
-    final pill = FlClashStatusPill(
+    final pill = ZaneonStatusPill(
       running: displayStart,
       label: isSmartStopped
           ? appLocalizations.coreSuspended
@@ -195,7 +195,7 @@ class _StartButtonState extends ConsumerState<StartButton>
             ],
             Expanded(
               child: Center(
-                child: FlClashScallopButton(
+                child: ZaneonScallopButton(
                   icon: icon,
                   onPressed: onPressed,
                   dimension: 88,
@@ -240,7 +240,7 @@ class _StartButtonState extends ConsumerState<StartButton>
             ),
           ),
           const SizedBox(width: 12),
-          FlClashScallopButton(
+          ZaneonScallopButton(
             icon: icon,
             onPressed: onPressed,
             dimension: isSmall ? 54 : 60,
@@ -318,7 +318,7 @@ class _StartButtonState extends ConsumerState<StartButton>
     return SizedBox(
       height: getWidgetHeight(context, 1),
       child: CommonCard(
-        radius: flClashCardRadius,
+        radius: zaneonCardRadius,
         onPressed: onPressed,
         child: _buildHero(
           context,

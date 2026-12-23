@@ -1,6 +1,15 @@
 name: attach-artifacts
 on:
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build run id to take artifacts from
+        required: true
+        default: '51200963319'
+      tag:
+        description: Release tag to attach to
+        required: true
+        default: 'v0.1.7-pre'
 permissions:
   contents: write
   actions: read
@@ -10,31 +19,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Zaneon-0.1.6-android-arm64-v8a.apk
-          run-id: 50716616719
+          pattern: Zaneon-*
+          run-id: ${{ inputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: dl/android
-      - uses: actions/download-artifact@v4
-        with:
-          name: Zaneon-0.1.6-macos-amd64.dmg
-          run-id: 50716616719
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: dl/macos-amd64
-      - uses: actions/download-artifact@v4
-        with:
-          name: Zaneon-0.1.6-macos-arm64.dmg
-          run-id: 50716616719
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: dl/macos-arm64
-      - uses: actions/download-artifact@v4
-        with:
-          name: Zaneon-0.1.6-windows-amd64-setup.exe
-          run-id: 50716616719
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: dl/windows-amd64
-      - name: Upload to release
+          path: dl
+          merge-multiple: true
+      - name: Generate checksums and upload to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          find dl -type f -print -exec ls -l {} \;
-          gh release upload v0.1.6-pre dl/android/Zaneon-0.1.6-android-arm64-v8a.apk dl/macos-amd64/Zaneon-0.1.6-macos-amd64.dmg dl/macos-arm64/Zaneon-0.1.6-macos-arm64.dmg dl/windows-amd64/Zaneon-0.1.6-windows-amd64-setup.exe --repo "${{ github.repository }}" --clobber
+          cd dl
+          find . -maxdepth 1 -type f -name 'Zaneon-*' -printf '%f\n' | sort | xargs -d '\n' sha256sum > sha256sums.txt
+          ls -l
+          cat sha256sums.txt
+          gh release upload "${{ inputs.tag }}" ./* --repo "${{ github.repository }}" --clobber
+          printf '%s\n' "- Fixes and improvements" "- Recommended version update" "" "Note: macOS arm64 package is absent in this release because the macOS arm64 build job could not acquire a GitHub-hosted runner (capacity constraints) and was cancelled; all other platforms are included. sha256sums.txt covers every attached package." > /tmp/release-notes.md
+          gh release edit "${{ inputs.tag }}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md

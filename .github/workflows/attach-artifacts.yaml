@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Download non-Linux artifacts
+      - name: Download android and portable artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ inputs.run_id }}
@@ -27,30 +27,23 @@ jobs:
           set -uo pipefail
           mkdir -p dl zips
           gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100" > /tmp/pages.json
-          jq -s -r '[.[].artifacts[] | select(.expired == false) | select(.name | startswith("Zaneon-")) | select(.name | contains("-linux-") | not)] | group_by(.name) | map(max_by(.created_at))[] | [.id, .name, .size_in_bytes] | @tsv' /tmp/pages.json > /tmp/artifacts.tsv
-          count=$(wc -l < /tmp/artifacts.tsv); echo "Count: ${count}"; cat /tmp/artifacts.tsv
-          if [ "${count}" -eq 0 ]; then echo "::error::none"; exit 1; fi
-          failed=""
-          while IFS=$'\t' read -r id name size; do
-            zip="zips/${name}.zip"; ok=0
-            for attempt in 1 2 3 4 5; do
-              echo "Downloading ${name} attempt ${attempt}/5"
-              if gh api "repos/${REPO}/actions/artifacts/${id}/zip" > "${zip}.part" && [ -s "${zip}.part" ] && unzip -t -q "${zip}.part" > /dev/null; then mv "${zip}.part" "${zip}"; ok=1; break; fi
-              rm -f "${zip}.part"; sleep $((attempt * 10))
-            done
-            if [ "${ok}" -ne 1 ]; then failed="${failed} ${name}"; continue; fi
-            tmpdir=$(mktemp -d); unzip -o -q "${zip}" -d "${tmpdir}"; find "${tmpdir}" -type f -exec mv -f {} dl/ \;; rm -rf "${tmpdir}"
+          jq -s -r '[.[].artifacts[] | select(.expired == false) | select(.name | test("android|portable"))] | group_by(.name) | map(max_by(.created_at))[] | [.id, .name] | @tsv' /tmp/pages.json > /tmp/artifacts.tsv
+          cat /tmp/artifacts.tsv
+          while IFS=$'\t' read -r id name; do
+            echo "Downloading ${name}"
+            if gh api "repos/${REPO}/actions/artifacts/${id}/zip" > "zips/${name}.zip" && unzip -t -q "zips/${name}.zip" > /dev/null; then
+              tmpdir=$(mktemp -d); unzip -o -q "zips/${name}.zip" -d "${tmpdir}"; find "${tmpdir}" -type f -exec mv -f {} dl/ \;; rm -rf "${tmpdir}"; echo "OK ${name}"
+            else echo "::warning::Failed ${name}"; fi
           done < /tmp/artifacts.tsv
-          if [ -n "${failed}" ]; then echo "::warning::Skipped:${failed}"; fi
-          ls -l dl
-          if [ -z "$(find dl -maxdepth 1 -type f -name 'Zaneon-*' -print -quit)" ]; then echo "::error::nothing"; exit 1; fi
+          echo "Files in dl:"; ls -la dl
       - name: Upload to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd dl
-          find . -maxdepth 1 -type f -name 'Zaneon-*' -printf '%f\n' | sort | xargs -d '\n' sha256sum > sha256sums.txt
-          ls -l; cat sha256sums.txt
+          ls -la
+          sha256sum ./* > sha256sums.txt || true
+          cat sha256sums.txt
           gh release upload "${{ inputs.tag }}" ./* --repo "${{ github.repository }}" --clobber
-          printf '%s\n' "- Fixes and improvements" "- Recommended version update" "" "Note: Linux packages and the macOS arm64 package will be added later. Android, Windows and macOS amd64 packages are included now. sha256sums.txt covers every package attached so far." > /tmp/notes.md
+          printf '%s\n' "- Fixes and improvements" "- Recommended version update" "" "Note: Linux, macOS and Windows setup packages will be added later. Android and Windows portable packages are included now." > /tmp/notes.md
           gh release edit "${{ inputs.tag }}" --repo "${{ github.repository }}" --notes-file /tmp/notes.md

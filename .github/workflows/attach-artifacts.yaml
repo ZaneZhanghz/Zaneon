@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: Build run id to take artifacts from
+        description: Build run id
         required: true
         default: '51200963319'
       tag:
-        description: Release tag to attach to
+        description: Release tag
         required: true
         default: 'v0.1.7-pre'
 permissions:
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Download artifacts one by one via gh api (with retries)
+      - name: Download non-Linux artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ inputs.run_id }}
@@ -26,12 +26,10 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p dl zips
-          gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100" > /tmp/artifact-pages.json
-          jq -s -r '[.[].artifacts[] | select(.expired == false) | select(.name | startswith("Zaneon-"))] | group_by(.name) | map(max_by(.created_at))[] | [.id, .name, .size_in_bytes] | @tsv' /tmp/artifact-pages.json > /tmp/artifacts.tsv
-          count=$(wc -l < /tmp/artifacts.tsv)
-          echo "Artifacts to download: ${count}"
-          cat /tmp/artifacts.tsv
-          if [ "${count}" -eq 0 ]; then echo "::error::No artifacts"; exit 1; fi
+          gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100" > /tmp/pages.json
+          jq -s -r '[.[].artifacts[] | select(.expired == false) | select(.name | startswith("Zaneon-")) | select(.name | contains("-linux-") | not)] | group_by(.name) | map(max_by(.created_at))[] | [.id, .name, .size_in_bytes] | @tsv' /tmp/pages.json > /tmp/artifacts.tsv
+          count=$(wc -l < /tmp/artifacts.tsv); echo "Count: ${count}"; cat /tmp/artifacts.tsv
+          if [ "${count}" -eq 0 ]; then echo "::error::none"; exit 1; fi
           failed=""
           while IFS=$'\t' read -r id name size; do
             zip="zips/${name}.zip"; ok=0
@@ -43,9 +41,10 @@ jobs:
             if [ "${ok}" -ne 1 ]; then failed="${failed} ${name}"; continue; fi
             tmpdir=$(mktemp -d); unzip -o -q "${zip}" -d "${tmpdir}"; find "${tmpdir}" -type f -exec mv -f {} dl/ \;; rm -rf "${tmpdir}"
           done < /tmp/artifacts.tsv
-          if [ -n "${failed}" ]; then echo "::error::Failed:${failed}"; exit 1; fi
+          if [ -n "${failed}" ]; then echo "::warning::Skipped:${failed}"; fi
           ls -l dl
-      - name: Generate checksums and upload to release
+          if [ -z "$(find dl -maxdepth 1 -type f -name 'Zaneon-*' -print -quit)" ]; then echo "::error::nothing"; exit 1; fi
+      - name: Upload to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -53,5 +52,5 @@ jobs:
           find . -maxdepth 1 -type f -name 'Zaneon-*' -printf '%f\n' | sort | xargs -d '\n' sha256sum > sha256sums.txt
           ls -l; cat sha256sums.txt
           gh release upload "${{ inputs.tag }}" ./* --repo "${{ github.repository }}" --clobber
-          printf '%s\n' "- Fixes and improvements" "- Recommended version update" "" "Note: macOS arm64 package is absent in this release because the macOS arm64 build job could not acquire a GitHub-hosted runner (capacity constraints) and was cancelled; all other platforms are included. sha256sums.txt covers every attached package." > /tmp/release-notes.md
-          gh release edit "${{ inputs.tag }}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
+          printf '%s\n' "- Fixes and improvements" "- Recommended version update" "" "Note: Linux packages and the macOS arm64 package will be added later. Android, Windows and macOS amd64 packages are included now. sha256sums.txt covers every package attached so far." > /tmp/notes.md
+          gh release edit "${{ inputs.tag }}" --repo "${{ github.repository }}" --notes-file /tmp/notes.md

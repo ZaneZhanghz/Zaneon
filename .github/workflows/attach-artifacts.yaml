@@ -18,32 +18,45 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Download android and portable artifacts
+      - name: Clean junk assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/${REPO}/releases/tags/${TAG}" > /tmp/release.json
+          jq -r '.assets[] | select((.name | startswith("Zaneon-")) | not) | select(.name != "sha256sums.txt") | [.id, .name] | @tsv' /tmp/release.json > /tmp/junk.tsv
+          echo "Junk: $(wc -l < /tmp/junk.tsv)"; cat /tmp/junk.tsv
+          while IFS=$'\t' read -r id name; do echo "Deleting ${name}"; gh api -X DELETE "repos/${REPO}/releases/assets/${id}"; done < /tmp/junk.tsv
+      - name: Download raw artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ inputs.run_id }}
           REPO: ${{ github.repository }}
         run: |
-          set -uo pipefail
-          mkdir -p dl zips
+          set -uo pipefail; mkdir -p dl
           gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/artifacts?per_page=100" > /tmp/pages.json
-          jq -s -r '[.[].artifacts[] | select(.expired == false) | select(.name | test("android|portable"))] | group_by(.name) | map(max_by(.created_at))[] | [.id, .name] | @tsv' /tmp/pages.json > /tmp/artifacts.tsv
+          jq -s -r '[.[].artifacts[] | select(.expired == false) | select(.name | startswith("Zaneon-"))] | group_by(.name) | map(max_by(.created_at))[] | [.id, .name, .size_in_bytes] | @tsv' /tmp/pages.json > /tmp/artifacts.tsv
           cat /tmp/artifacts.tsv
-          while IFS=$'\t' read -r id name; do
-            echo "Downloading ${name}"
-            if gh api "repos/${REPO}/actions/artifacts/${id}/zip" > "zips/${name}.zip" && unzip -t -q "zips/${name}.zip" > /dev/null; then
-              tmpdir=$(mktemp -d); unzip -o -q "zips/${name}.zip" -d "${tmpdir}"; find "${tmpdir}" -type f -exec mv -f {} dl/ \;; rm -rf "${tmpdir}"; echo "OK ${name}"
-            else echo "::warning::Failed ${name}"; fi
+          while IFS=$'\t' read -r id name size; do
+            ok=0
+            for attempt in 1 2 3 4 5; do
+              echo "Downloading ${name} attempt ${attempt}/5"
+              if gh api "repos/${REPO}/actions/artifacts/${id}/zip" > "dl/${name}.part" && [ "$(stat -c%s "dl/${name}.part")" -eq "${size}" ]; then mv "dl/${name}.part" "dl/${name}"; ok=1; break; fi
+              rm -f "dl/${name}.part"; sleep $((attempt * 10))
+            done
+            if [ "${ok}" -ne 1 ]; then echo "::warning::Failed ${name}"; fi
           done < /tmp/artifacts.tsv
-          echo "Files in dl:"; ls -la dl
-      - name: Upload to release
+          ls -l dl
+          stray=$(find dl -maxdepth 1 -type f ! -name 'Zaneon-*' -print)
+          if [ -n "${stray}" ]; then echo "::error::stray ${stray}"; exit 1; fi
+      - name: Upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd dl
-          ls -la
-          sha256sum ./* > sha256sums.txt || true
-          cat sha256sums.txt
-          gh release upload "${{ inputs.tag }}" ./* --repo "${{ github.repository }}" --clobber
-          printf '%s\n' "- Fixes and improvements" "- Recommended version update" "" "Note: Linux, macOS and Windows setup packages will be added later. Android and Windows portable packages are included now." > /tmp/notes.md
+          find . -maxdepth 1 -type f -name 'Zaneon-*' -printf '%f\n' | sort | xargs -d '\n' sha256sum > sha256sums.txt
+          ls -l; cat sha256sums.txt
+          gh release upload "${{ inputs.tag }}" ./Zaneon-* ./sha256sums.txt --repo "${{ github.repository }}" --clobber
+          printf '%s\n' "- Fixes and improvements" "- Recommended version update" "" "Note: macOS arm64 package is absent because its build job could not acquire a GitHub-hosted runner (capacity constraints) and was cancelled; all other platforms are included." > /tmp/notes.md
           gh release edit "${{ inputs.tag }}" --repo "${{ github.repository }}" --notes-file /tmp/notes.md

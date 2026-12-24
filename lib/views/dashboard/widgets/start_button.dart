@@ -135,7 +135,6 @@ class _StartButtonState extends ConsumerState<StartButton>
     required bool isSmartStopped,
     required Widget status,
     required List<Widget> chips,
-    required IconData icon,
     required VoidCallback? onPressed,
   }) {
     final isTall = size == DashboardTileSize.tall;
@@ -195,8 +194,8 @@ class _StartButtonState extends ConsumerState<StartButton>
             ],
             Expanded(
               child: Center(
-                child: ZaneonScallopButton(
-                  icon: icon,
+                child: DoubleNStartKey(
+                  running: displayStart,
                   onPressed: onPressed,
                   dimension: 88,
                 ),
@@ -240,8 +239,8 @@ class _StartButtonState extends ConsumerState<StartButton>
             ),
           ),
           const SizedBox(width: 12),
-          ZaneonScallopButton(
-            icon: icon,
+          DoubleNStartKey(
+            running: displayStart,
             onPressed: onPressed,
             dimension: isSmall ? 54 : 60,
           ),
@@ -268,7 +267,6 @@ class _StartButtonState extends ConsumerState<StartButton>
       isRestarting,
       isSmartStopped,
     );
-    final icon = displayStart ? Icons.pause_rounded : Icons.play_arrow_rounded;
     final onPressed = canPress
         ? toggleStart
         : hasNoProfile
@@ -290,7 +288,6 @@ class _StartButtonState extends ConsumerState<StartButton>
         isSmartStopped: isSmartStopped,
         status: status,
         chips: chips,
-        icon: icon,
         onPressed: onPressed,
       ),
     );
@@ -333,9 +330,6 @@ class _StartButtonState extends ConsumerState<StartButton>
             isSmartStopped,
           ),
           chips: const [],
-          icon: displayStart
-              ? Icons.pause_rounded
-              : Icons.play_arrow_rounded,
           onPressed: onPressed,
         ),
       ),
@@ -390,38 +384,53 @@ mixin StartToggleMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 }
 
-/// Center start/stop action for the bottom navigation dock (Zaneon).
-/// A 60dp circle the dock raises [navBarCenterProtrusion] above its top
-/// edge, with the label sitting inside the dock below it.
-/// Running: solid gold with glow + square stop icon + 停止 label.
-/// Stopped: light theme black body/gold play; dark theme gold body/
-/// black play (v0.0.9). No 运行中 text; shape + gold carry the state,
-/// with a short one-shot icon/glow transition.
-class NavStartButton extends ConsumerStatefulWidget {
+/// Center start/stop action for the bottom navigation dock (Zaneon):
+/// the double-N key at its native 60dp, raised by the dock.
+class NavStartButton extends ConsumerWidget {
   const NavStartButton({super.key});
 
   @override
-  ConsumerState<NavStartButton> createState() => _NavStartButtonState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    return const _DoubleNStartKeyHost(dimension: 60);
+  }
 }
 
-/// v0.1.0 double-N start key: stopped = black key, dim gold NN, red dot;
-/// tap sweeps a bright light left-to-right along the NN to the dot, which
-/// turns green (steady, never blinking); stopping sweeps back to red.
-/// One short animation on toggle only, no resident animation, no label.
-class _NavStartButtonState extends ConsumerState<NavStartButton>
-    with StartToggleMixin, SingleTickerProviderStateMixin {
-  late final AnimationController _sweep = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1000),
-  );
-  bool? _lastStart;
+/// Dashboard-tile host: same double-N key, sized to the tile.
+class DoubleNStartKey extends StatelessWidget {
+  final bool running;
+  final VoidCallback? onPressed;
+  final double dimension;
+
+  const DoubleNStartKey({
+    super.key,
+    required this.running,
+    required this.onPressed,
+    this.dimension = 60,
+  });
 
   @override
-  void dispose() {
-    _sweep.dispose();
-    super.dispose();
+  Widget build(BuildContext context) {
+    return _DoubleNKey(
+      running: running,
+      onPressed: onPressed,
+      dimension: dimension,
+    );
   }
+}
 
+/// Wires providers/toggle into [_DoubleNKey] for the nav dock.
+class _DoubleNStartKeyHost extends ConsumerStatefulWidget {
+  final double dimension;
+
+  const _DoubleNStartKeyHost({required this.dimension});
+
+  @override
+  ConsumerState<_DoubleNStartKeyHost> createState() =>
+      _DoubleNStartKeyHostState();
+}
+
+class _DoubleNStartKeyHostState extends ConsumerState<_DoubleNStartKeyHost>
+    with StartToggleMixin {
   void _handleShowAddProfile() {
     showExtend(
       context,
@@ -442,16 +451,6 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
     final isRestarting = ref.watch(isRestartingCoreProvider);
     final isStart = ref.watch(runTimeProvider.select((time) => time != null));
     final displayStart = isSmartStopped ? false : (optimisticStart ?? isStart);
-    if (_lastStart != null && _lastStart != displayStart) {
-      if (displayStart) {
-        _sweep.forward(from: 0);
-      } else {
-        _sweep.reverse(from: 1);
-      }
-    } else if (_lastStart == null && displayStart) {
-      _sweep.value = 1;
-    }
-    _lastStart = displayStart;
     final canPress =
         state.isInit && state.hasProfile && !isToggling && !isRestarting;
     final hasNoProfile =
@@ -461,9 +460,72 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
         : hasNoProfile
         ? _handleShowAddProfile
         : null;
+    return _DoubleNKey(
+      running: displayStart,
+      onPressed: onPressed,
+      dimension: widget.dimension,
+    );
+  }
+}
+
+/// v0.1.0 double-N start key, used on every platform (nav dock and
+/// dashboard tile alike): stopped = black key, dim gold NN, red dot;
+/// tap sweeps a bright light left-to-right along the NN to the dot, which
+/// turns green (steady, never blinking); stopping sweeps back to red.
+/// One short animation on toggle only, no resident animation, no label.
+/// Geometry is authored at 60dp and scaled by [dimension].
+class _DoubleNKey extends StatefulWidget {
+  final bool running;
+  final VoidCallback? onPressed;
+  final double dimension;
+
+  const _DoubleNKey({
+    required this.running,
+    required this.onPressed,
+    required this.dimension,
+  });
+
+  @override
+  State<_DoubleNKey> createState() => _DoubleNKeyState();
+}
+
+class _DoubleNKeyState extends State<_DoubleNKey>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+    value: widget.running ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(_DoubleNKey oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.running != widget.running) {
+      if (widget.running) {
+        _sweep.forward(from: 0);
+      } else {
+        _sweep.reverse(from: 1);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final displayStart = widget.running;
+    final onPressed = widget.onPressed;
+    final scale = widget.dimension / 60;
+    final logoWidth = 38 * scale;
+    final logoHeight = 26 * scale;
     final gold = const Color(defaultPrimaryColor);
     return Semantics(
       button: true,
+      enabled: onPressed != null,
       label: displayStart ? '停止' : '启动',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -477,129 +539,132 @@ class _NavStartButtonState extends ConsumerState<NavStartButton>
               const Color(0xFF30A46C),
               v,
             )!;
-            return Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF101013),
-                border: Border.all(
-                  color: gold.withValues(alpha: 0.35 + 0.65 * v),
-                  width: 1.5,
+            return Opacity(
+              opacity: onPressed == null ? 0.55 : 1,
+              child: Container(
+                width: widget.dimension,
+                height: widget.dimension,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF101013),
+                  border: Border.all(
+                    color: gold.withValues(alpha: 0.35 + 0.65 * v),
+                    width: 1.5 * scale,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: gold.withValues(alpha: 0.45 * v),
+                      blurRadius: 18 * scale,
+                      spreadRadius: 1,
+                    ),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.28),
+                      blurRadius: 12 * scale,
+                      offset: Offset(0, 4 * scale),
+                    ),
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: gold.withValues(alpha: 0.45 * v),
-                    blurRadius: 18,
-                    spreadRadius: 1,
-                  ),
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.28),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              // The mark stays mounted while toggling/restarting so the
-              // sweep is never hidden behind a spinner; canPress already
-              // blocks taps in those states.
-              child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Dim NN base, bright NN revealed by the sweep.
-                        Opacity(
-                          opacity: 0.45,
+                // The mark stays mounted while toggling/restarting so the
+                // sweep is never hidden behind a spinner; onPressed
+                // already blocks taps in those states.
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Dim NN base, bright NN revealed by the sweep.
+                    Opacity(
+                      opacity: 0.45,
+                      child: Image.asset(
+                        'assets/images/logo_nn.png',
+                        width: logoWidth,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    // Bright NN revealed left-to-right, masked by
+                    // the logo's own alpha (dstIn) so the light
+                    // only ever appears inside the NN outline.
+                    SizedBox(
+                      width: logoWidth,
+                      height: logoHeight,
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (rect) {
+                          final front = v.clamp(0.0, 1.0);
+                          return LinearGradient(
+                            colors: const [
+                              Colors.white,
+                              Colors.white,
+                              Colors.transparent,
+                            ],
+                            stops: [0, front, front],
+                          ).createShader(rect);
+                        },
+                        child: Image.asset(
+                          'assets/images/logo_nn.png',
+                          width: logoWidth,
+                          height: logoHeight,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    // Bright head riding the sweep front, likewise
+                    // clipped to the NN outline; invisible at rest.
+                    SizedBox(
+                      width: logoWidth,
+                      height: logoHeight,
+                      child: Opacity(
+                        opacity: (v > 0 && v < 1) ? 0.9 : 0,
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (rect) {
+                            const headWidth = 0.18;
+                            return LinearGradient(
+                              colors: const [
+                                Colors.transparent,
+                                Colors.white,
+                                Colors.transparent,
+                              ],
+                              stops: [
+                                (v - headWidth).clamp(0.0, 1.0),
+                                v.clamp(0.0, 1.0),
+                                (v + headWidth).clamp(0.0, 1.0),
+                              ],
+                            ).createShader(rect);
+                          },
                           child: Image.asset(
                             'assets/images/logo_nn.png',
-                            width: 38,
+                            width: logoWidth,
+                            height: logoHeight,
                             fit: BoxFit.contain,
+                            color: const Color(0xFFFFE9A8),
                           ),
                         ),
-                        // Bright NN revealed left-to-right, masked by
-                        // the logo's own alpha (dstIn) so the light
-                        // only ever appears inside the NN outline.
-                        SizedBox(
-                          width: 38,
-                          height: 26,
-                          child: ShaderMask(
-                            blendMode: BlendMode.dstIn,
-                            shaderCallback: (rect) {
-                              final front = v.clamp(0.0, 1.0);
-                              return LinearGradient(
-                                colors: const [
-                                  Colors.white,
-                                  Colors.white,
-                                  Colors.transparent,
-                                ],
-                                stops: [0, front, front],
-                              ).createShader(rect);
-                            },
-                            child: Image.asset(
-                              'assets/images/logo_nn.png',
-                              width: 38,
-                              height: 26,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                        // Bright head riding the sweep front, likewise
-                        // clipped to the NN outline; invisible at rest.
-                        SizedBox(
-                          width: 38,
-                          height: 26,
-                          child: Opacity(
-                            opacity: (v > 0 && v < 1) ? 0.9 : 0,
-                            child: ShaderMask(
-                              blendMode: BlendMode.dstIn,
-                              shaderCallback: (rect) {
-                                const headWidth = 0.18;
-                                return LinearGradient(
-                                  colors: const [
-                                    Colors.transparent,
-                                    Colors.white,
-                                    Colors.transparent,
-                                  ],
-                                  stops: [
-                                    (v - headWidth).clamp(0.0, 1.0),
-                                    v.clamp(0.0, 1.0),
-                                    (v + headWidth).clamp(0.0, 1.0),
-                                  ],
-                                ).createShader(rect);
-                              },
-                              child: Image.asset(
-                                'assets/images/logo_nn.png',
-                                width: 38,
-                                height: 26,
-                                fit: BoxFit.contain,
-                                color: const Color(0xFFFFE9A8),
-                              ),
-                            ),
-                          ),
-                        ),
-                        // 5dp dot centered on the logo's own gold dot.
-                        // right/top include the 1.5dp border inset of the
-                        // 60dp key, so the dot sits exactly over the gold
-                        // dot (v0.1.3 re-measure).
-                        Positioned(
-                          right: 8.56,
-                          top: 23.18,
-                          child: Container(
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: dotColor,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: dotColor.withValues(alpha: 0.7),
-                                  blurRadius: 6,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
+                    // 5dp dot (at 60dp) centered on the logo's own gold
+                    // dot. right/top include the 1.5dp border inset of
+                    // the 60dp key, so the dot sits exactly over the
+                    // gold dot (v0.1.3 re-measure); scaled with the key.
+                    Positioned(
+                      right: 8.56 * scale,
+                      top: 23.18 * scale,
+                      child: Container(
+                        width: 5 * scale,
+                        height: 5 * scale,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: dotColor,
+                          boxShadow: [
+                            BoxShadow(
+                              color: dotColor.withValues(alpha: 0.7),
+                              blurRadius: 6 * scale,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
           },
         ),

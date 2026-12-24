@@ -124,11 +124,23 @@ class AboutView extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Image.asset(
-                            'assets/images/wordmark.png',
-                            height: 36,
-                            fit: BoxFit.contain,
-                            semanticLabel: appName,
+                          Text(
+                            ref.watch(
+                                  appSettingProvider.select(
+                                    (s) => s.signatureText,
+                                  ),
+                                ) ??
+                                'Zane',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 28,
+                              height: 1.1,
+                              fontWeight: FontWeight.w800,
+                              fontStyle: FontStyle.italic,
+                              letterSpacing: 0.2,
+                              color: context.colorScheme.primary,
+                            ),
                           ),
                           Row(
                             mainAxisSize: MainAxisSize.min,

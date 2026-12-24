@@ -29,71 +29,8 @@ class ProxiesView extends ConsumerStatefulWidget {
 class _ProxiesViewState extends ConsumerState<ProxiesView> {
   final GlobalKey<ProxiesTabViewState> _proxiesTabKey = GlobalKey();
   final GlobalKey<ProxiesListViewState> _proxiesListKey = GlobalKey();
-  final TextEditingController _searchController = TextEditingController();
   bool _hasProviders = false;
   bool _isTab = false;
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  /// Inline group/node search box, bound to the same [queryProvider]
-  /// the app-bar search writes, so both stay in sync.
-  Widget _buildSearchBox(BuildContext context) {
-    final query = ref.watch(queryProvider);
-    final colorScheme = context.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-      child: TextField(
-        controller: _searchController,
-        onChanged: _onSearch,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: appLocalizations.search,
-          prefixIcon: const AppIcon(Icons.search, size: 20),
-          // 42dp field: prefix/suffix icons default to a 48dp
-          // minimum and would push the height back to 48, so both
-          // constraints shrink to 42 and the decoration floors at
-          // minHeight 42 (a floor, not a fixed height, so large
-          // text scales grow instead of clipping).
-          constraints: const BoxConstraints(minHeight: 42),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 42,
-          ),
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 42,
-          ),
-          suffixIcon: query.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: appLocalizations.cancel,
-                  onPressed: () => _onSearch(''),
-                  // The button itself also defaults to 48dp; keep
-                  // its tap target at the field's 42dp.
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 40,
-                    minHeight: 42,
-                  ),
-                  icon: const AppIcon(Icons.close, size: 18),
-                ),
-          filled: true,
-          fillColor: colorScheme.surfaceContainerLow,
-          isDense: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-        ),
-      ),
-    );
-  }
 
   List<Widget> _buildActions() {
     final (autoStickyHeader, showHiddenItems, hideTimeoutProxies) = ref.watch(
@@ -299,18 +236,6 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
   @override
   void initState() {
     super.initState();
-    _searchController.text = ref.read(queryProvider);
-    // Keep the inline box in sync when the app-bar search (or the clear
-    // button) changes the query; typing here already matches, so this
-    // is a no-op for local edits.
-    ref.listenManual(queryProvider, (prev, next) {
-      if (_searchController.text != next) {
-        _searchController.value = TextEditingValue(
-          text: next,
-          selection: TextSelection.collapsed(offset: next.length),
-        );
-      }
-    });
     ref.listenManual(providersProvider.select((state) => state.isNotEmpty), (
       prev,
       next,
@@ -376,7 +301,6 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
         ),
         true => Column(
           children: [
-            _buildSearchBox(context),
             Expanded(
               child: switch (proxiesType) {
                 ProxiesType.tab => ProxiesTabView(key: _proxiesTabKey),

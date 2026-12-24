@@ -85,6 +85,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
       ? defaultSidebarFlyoutEntries
       : sidebarFlyoutEntriesSafeFromJson(json['sidebarFlyoutEntries'] as List?),
   dashboardTitle: json['dashboardTitle'] as String?,
+  signatureText: json['signatureText'] as String?,
   dashboardWatermark: json['dashboardWatermark'] as bool? ?? false,
   dashboardPanel:
       $enumDecodeNullable(
@@ -190,6 +191,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
           .map((e) => _$SidebarFlyoutEntryEnumMap[e]!)
           .toList(),
       'dashboardTitle': instance.dashboardTitle,
+      'signatureText': instance.signatureText,
       'dashboardWatermark': instance.dashboardWatermark,
       'dashboardPanel': _$DashboardPanelEnumMap[instance.dashboardPanel]!,
       'dashboardPanelHttps': instance.dashboardPanelHttps,

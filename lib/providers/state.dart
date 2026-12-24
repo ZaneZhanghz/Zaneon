@@ -336,12 +336,10 @@ DashboardState dashboardState(Ref ref) {
           : state.desktopDashboardWidgets,
     ),
   );
-  final showStartSwitch = ref.watch(
-    appSettingProvider.select((state) => state.showStartSwitch),
-  );
   final viewWidth = ref.watch(viewWidthProvider);
-  final widgets =
-      showStartSwitch || dashboardWidgets.contains(DashboardWidget.startButton)
+  // Start key only (Zane, 2026-12-24): the top-right start switch is
+  // gone, so the start-button tile is always present.
+  final widgets = dashboardWidgets.contains(DashboardWidget.startButton)
       ? dashboardWidgets
       : [...dashboardWidgets, DashboardWidget.startButton];
   return DashboardState(dashboardWidgets: widgets, viewWidth: viewWidth);

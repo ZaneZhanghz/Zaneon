@@ -318,9 +318,9 @@ class AppSidebarContainer extends ConsumerWidget {
         : requiredWidth <= 136.0
         ? 148.0
         : math.max(156.0, (requiredWidth + 8.0).ceilToDouble());
-    if (system.isMacOS) return itemsWidth;
-    // Clean gold wordmark (712x193) at 26dp tall is ~96dp wide.
-    const brandWidth = 96.0;
+    if (system.isMacOS) return itemsWidth < 220.0 ? 220.0 : itemsWidth;
+    // Gold signature text (customisable, default Zane) plus PRE badge.
+    const brandWidth = 110.0;
     final headerWidth =
         14.0 +
         brandWidth +
@@ -387,6 +387,64 @@ class AppSidebarContainer extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (!isCollapsed) ...[
+                    Consumer(
+                      builder: (_, ref, _) {
+                        final signature =
+                            ref.watch(
+                              appSettingProvider.select(
+                                (s) => s.signatureText,
+                              ),
+                            ) ??
+                            'Zane';
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              signature,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 21,
+                                height: 1.1,
+                                fontWeight: FontWeight.w800,
+                                fontStyle: FontStyle.italic,
+                                letterSpacing: 0.2,
+                                color: context.colorScheme.primary,
+                              ),
+                            ),
+                            if (globalState.isPre) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: context.colorScheme.primary
+                                        .withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                child: Text(
+                                  'PRE',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    height: 1.3,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                    color: context.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(width: 8),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                   _SidebarToggleButton(
                     onTap: onToggle,
                     isCollapsed: isCollapsed,
@@ -416,15 +474,65 @@ class AppSidebarContainer extends ConsumerWidget {
                   duration: _sidebarAnimDuration,
                   curve: _sidebarAnimCurve,
                   alignment: Alignment.centerLeft,
-                  child: isCollapsed && !system.isDesktop
+                  child: isCollapsed
                       ? const SizedBox.shrink()
                       : Padding(
                           padding: const EdgeInsets.only(right: 8),
-                          child: Image.asset(
-                            'assets/images/wordmark.png',
-                            height: 26,
-                            fit: BoxFit.contain,
-                            semanticLabel: AppIdentity.displayName,
+                          child: Consumer(
+                            builder: (_, ref, _) {
+                              final signature =
+                                  ref.watch(
+                                    appSettingProvider.select(
+                                      (s) => s.signatureText,
+                                    ),
+                                  ) ??
+                                  'Zane';
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    signature,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 21,
+                                      height: 1.1,
+                                      fontWeight: FontWeight.w800,
+                                      fontStyle: FontStyle.italic,
+                                      letterSpacing: 0.2,
+                                      color: context.colorScheme.primary,
+                                    ),
+                                  ),
+                                  if (globalState.isPre) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(
+                                          color: context.colorScheme.primary
+                                              .withValues(alpha: 0.6),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'PRE',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          height: 1.3,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.8,
+                                          color: context.colorScheme.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
                           ),
                         ),
                 ),

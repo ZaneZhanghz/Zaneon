@@ -254,6 +254,7 @@ abstract class AppSettingProps with _$AppSettingProps {
     @JsonKey(fromJson: sidebarFlyoutEntriesSafeFromJson)
     List<SidebarFlyoutEntry> sidebarFlyoutEntries,
     String? dashboardTitle,
+    String? signatureText,
     @Default(false) bool dashboardWatermark,
     @JsonKey(unknownEnumValue: DashboardPanel.zashboard)
     @Default(DashboardPanel.zashboard)

@@ -104,7 +104,7 @@ class OutboundModeV2 extends StatelessWidget {
                               child: _OutboundModePill(
                                 mode: item,
                                 selected: item == mode,
-                                vertical: true,
+                                vertical: false,
                               ),
                             ),
                           ],

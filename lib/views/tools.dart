@@ -346,7 +346,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         : _buildSearchResults(searchItems);
 
     final items = [
-      const _SettingsBrandHeader(),
       Consumer(
         builder: (_, ref, _) {
           final state = ref.watch(moreToolsSelectorStateProvider);
@@ -372,7 +371,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       _buildModernSection(
         context,
         title: appLocalizations.theme,
-        items: [_LocaleItem(), _ThemeItem()],
+        items: [_LocaleItem(), _ThemeItem(), _SignatureItem()],
       ),
       _buildModernSection(
         context,
@@ -509,6 +508,64 @@ abstract class _ToolsItem extends StatelessWidget implements HasLeadingWidget {
 
   @override
   bool get hasLeading => true;
+}
+
+class _SignatureItem extends ConsumerWidget {
+  const _SignatureItem();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final signature =
+        ref.watch(appSettingProvider.select((s) => s.signatureText)) ??
+        'Zane';
+    return ListItem(
+      leading: const _SettingsIconTile(
+        child: AppIcon(Icons.draw_outlined),
+      ),
+      title: const Text('自定义签名'),
+      subtitle: Text(signature),
+      onTap: () async {
+        final controller = TextEditingController(text: signature);
+        final value = await showDialog<String>(
+          context: context,
+          builder: (context) => CommonDialog(
+            title: '自定义签名',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(appLocalizations.cancel),
+              ),
+              TextButton(
+                onPressed: () =>
+                    Navigator.of(context).pop(controller.text.trim()),
+                child: Text(appLocalizations.confirm),
+              ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: TextField(
+                controller: controller,
+                maxLength: 16,
+                decoration: const InputDecoration(
+                  hintText: 'Zane',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+          ),
+        );
+        if (value != null) {
+          ref
+              .read(appSettingProvider.notifier)
+              .updateState(
+                (state) => state.copyWith(
+                  signatureText: value.isEmpty ? null : value,
+                ),
+              );
+        }
+      },
+    );
+  }
 }
 
 class _ThemeItem extends _ToolsItem {
@@ -713,42 +770,7 @@ class _DeveloperItem extends _ToolsItem {
   }
 }
 
-/// Sacramento gold brand header for the settings page (v0.0.8-pre),
-/// mirroring the dashboard/about signature. Static text only.
-class _SettingsBrandHeader extends StatelessWidget {
-  const _SettingsBrandHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(left: 24, right: 16, top: 8, bottom: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Image.asset(
-            'assets/images/wordmark.png',
-            height: 32,
-            fit: BoxFit.contain,
-            semanticLabel: appName,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            globalState.displayVersion,
-            style: context.textTheme.labelLarge?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Pale-gold rounded tile behind every settings row icon. The inner
-/// [IconTheme] overrides ListItem's neutral leading color; switches
-/// already take the gold primary from the global SwitchTheme.
+/// Pale-gold rounded tile behind every settings row icon.
 class _SettingsIconTile extends StatelessWidget {
   final Widget child;
 

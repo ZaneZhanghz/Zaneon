@@ -152,7 +152,11 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
   }) {
     return GridItem(
       key: ValueKey(profile.id),
-      crossAxisCellCount: _profileTreeExpandedCards.contains(profile.id)
+      // Merged (bundle) profile spans the full row; standalone
+      // profiles flow from the second row.
+      crossAxisCellCount:
+          _profileTreeExpandedCards.contains(profile.id) ||
+              profile.bundle != null
           ? columns
           : 1,
       child: _buildProfileItem(
@@ -172,10 +176,17 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
   ) {
     // v0.0.9: no extra nested member card under a bundle; the bundle
     // header shows 当前：合并/成员名 and the member switch marks it.
-    return [
+    final visible = [
       for (final profile in profiles)
-        if (!folded.contains(profile.id))
-          _buildGridItem(profile, profiles, currentProfileId, columns),
+        if (!folded.contains(profile.id)) profile,
+    ];
+    final ordered = [
+      ...visible.where((p) => p.bundle != null),
+      ...visible.where((p) => p.bundle == null),
+    ];
+    return [
+      for (final profile in ordered)
+        _buildGridItem(profile, profiles, currentProfileId, columns),
     ];
   }
 
@@ -455,7 +466,10 @@ class _ProfilesViewState extends ConsumerState<ProfilesView>
         final items = matches == null
             ? _buildGridItems(profiles, currentProfileId, columns, folded)
             : [
-                for (final profile in matches)
+                for (final profile in [
+                  ...matches.where((p) => p.bundle != null),
+                  ...matches.where((p) => p.bundle == null),
+                ])
                   _buildGridItem(
                     profile,
                     profiles,

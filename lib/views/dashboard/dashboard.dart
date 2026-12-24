@@ -324,11 +324,11 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       dashboardStateProvider.select((state) => state.dashboardWidgets),
     );
     final isMobileView = ref.watch(isMobileViewProvider);
-    final (customTitle, showStartSwitch) = ref.watch(
-      appSettingProvider.select(
-        (state) => (state.dashboardTitle, state.showStartSwitch),
-      ),
+    final customTitle = ref.watch(
+      appSettingProvider.select((state) => state.dashboardTitle),
     );
+    // Start key only: never show the top-right start switch.
+    const showStartSwitch = false;
     final isDark = ref.watch(
       currentBrightnessProvider.select((state) => state == Brightness.dark),
     );
@@ -390,58 +390,6 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Brand signature with the PRE badge hugging its right side,
-            // baseline-aligned, instead of trailing after the flexible
-            // title where it drifted to the far edge of the app bar.
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                // v0.1.0 clean gold wordmark (no PROXY CLIENT subline).
-                // Static gold spotlight behind the signature: a radial
-                // gradient only, no animation, no blur shader. The
-                // overflow stack keeps the title row layout untouched.
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: -14,
-                      right: -14,
-                      top: -8,
-                      bottom: -8,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: RadialGradient(
-                            center: Alignment.center,
-                            radius: 0.85,
-                            colors: [
-                              Color(
-                                defaultPrimaryColor,
-                              ).withValues(alpha: isDark ? 0.22 : 0.16),
-                              Color(
-                                defaultPrimaryColor,
-                              ).withValues(alpha: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Image.asset(
-                      'assets/images/wordmark.png',
-                      height: 30,
-                      fit: BoxFit.contain,
-                      semanticLabel: 'Zaneon',
-                    ),
-                  ],
-                ),
-                if (globalState.isPre) ...[
-                  const SizedBox(width: 7),
-                  const _PreviewMark(),
-                ],
-              ],
-            ),
-            const SizedBox(width: 10),
             Flexible(
               child: EmojiText(
                 title,
@@ -642,35 +590,6 @@ class _DashboardTitleDialogState extends State<_DashboardTitleDialog> {
             ),
             onChanged: _validate,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PreviewMark extends StatelessWidget {
-  const _PreviewMark();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    return Container(
-      // No margin: the title row spaces this badge 7dp from the Sacramento
-      // signature and baseline-aligns it, so any margin here would break
-      // both the gap and the baseline.
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.6)),
-      ),
-      child: Text(
-        kDebugMode ? 'DEBUG' : 'PRE',
-        style: context.textTheme.labelSmall?.copyWith(
-          fontSize: 9.5,
-          height: 1.3,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: colorScheme.primary,
         ),
       ),
     );
